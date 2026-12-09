@@ -1,4 +1,4 @@
-import { Panel, SectionTitle } from "../components/ui";
+import { Panel } from "../components/ui";
 import type { Phase } from "../lib/api";
 import type { TraceState } from "../lib/useInvestigationStream";
 
@@ -22,33 +22,20 @@ const STATUS_LABEL: Record<TraceState["status"], string> = {
 
 function StepRail({ trace }: { trace: TraceState }) {
   return (
-    <ol className="px-5 pb-4">
-      {RAIL.map(({ phase, label, hint }, i) => {
+    <ol className="grid grid-cols-2 gap-x-1.5 gap-y-3 sm:grid-cols-7">
+      {RAIL.map(({ phase, label, hint }) => {
         const active = trace.phase === phase && trace.status === "streaming";
         const seen = trace.phasesSeen.includes(phase);
-        const last = i === RAIL.length - 1;
         return (
-          <li key={phase} className="relative flex gap-3 pb-3 last:pb-0">
-            {last ? null : (
-              <span aria-hidden className={`absolute top-5 left-[7px] h-full w-px ${seen ? "bg-benign/40" : "bg-edge"}`} />
-            )}
-            <span
-              aria-hidden
-              className={`relative mt-1 size-[15px] shrink-0 rounded-full border-2 ${
-                active
-                  ? "animate-pulse border-accent bg-accent/30"
-                  : seen
-                    ? "border-benign bg-benign"
-                    : "border-edge bg-panel"
-              }`}
-            />
-            <div className="min-w-0">
-              <div className={`text-sm ${active ? "font-medium text-accent" : seen ? "text-text" : "text-dim/70"}`}>
-                {label}
-                {active ? <span className="ml-2 text-xs font-normal text-dim">in progress</span> : null}
-              </div>
-              <div className="text-xs text-dim/80">{hint}</div>
+          <li key={phase} title={hint} aria-current={active ? "step" : undefined}>
+            <div className="h-[3px] overflow-hidden bg-raised">
+              {active ? (
+                <div className="sweep h-full w-2/5 bg-accent" />
+              ) : (
+                <div className={`h-full origin-left bg-accent transition-transform duration-500 ease-out ${seen ? "" : "scale-x-0"}`} />
+              )}
             </div>
+            <div className={`mt-2 text-sm transition-colors duration-300 ${active || seen ? "text-accent" : "text-dim"}`}>{label}</div>
           </li>
         );
       })}
@@ -66,13 +53,13 @@ function StepRail({ trace }: { trace: TraceState }) {
 function Levers({ trace }: { trace: TraceState }) {
   if (trace.levers.length === 0) return null;
   return (
-    <div className="border-t border-edge px-5 py-3">
-      <div className="label mb-2">Safety rules applied</div>
-      <ul className="space-y-1.5">
+    <div className="mt-4 flex flex-wrap items-baseline gap-x-6 gap-y-1.5">
+      <div className="label">Safety rules applied</div>
+      <ul className="contents">
         {trace.levers.map((lever, i) => (
-          <li key={`${lever.lever_id}-${i}`} className="flex items-baseline justify-between gap-3 text-xs">
-            <span className="mono text-text">{lever.lever_id}</span>
-            <span className={lever.fired ? "text-right text-suspicious" : "text-dim/70"}>
+          <li key={`${lever.lever_id}-${i}`} className="rise flex items-baseline gap-2 text-xs">
+            <span className="mono text-accent">{lever.lever_id}</span>
+            <span className={lever.fired ? "text-suspicious" : "text-dim"}>
               {lever.fired ? (lever.effect ?? "changed the verdict") : "checked, no change"}
             </span>
           </li>
@@ -82,75 +69,61 @@ function Levers({ trace }: { trace: TraceState }) {
   );
 }
 
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
 export function TraceView({ trace }: { trace: TraceState }) {
   const llmMs = trace.llmCalls.reduce((sum, c) => sum + c.duration_ms, 0);
   const uniqueEvidence = new Set(trace.ledger.map((l) => l.evidence_id)).size;
-  const running = trace.status === "streaming" || trace.status === "connecting";
 
   return (
-    <Panel className="rise overflow-hidden">
-      <SectionTitle
-        aside={
-          <span className={`inline-flex items-center gap-1.5 ${trace.status === "error" ? "text-malicious" : ""}`} aria-live="polite">
-            {running ? <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-accent" /> : null}
+    <Panel className="rise px-5 py-4">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-[15px] font-semibold">
+          Live run{" "}
+          <span
+            className={`font-sans text-[13px] font-normal ${trace.status === "error" ? "text-malicious" : "text-dim"}`}
+            aria-live="polite"
+          >
             {STATUS_LABEL[trace.status]}
           </span>
-        }
-      >
-        Live run
-      </SectionTitle>
+        </h2>
+        <p className="mono text-xs text-dim">
+          {count(trace.toolCalls.length, "tool call")}, {count(trace.llmCalls.length, "model call")},{" "}
+          {count(uniqueEvidence, "record")} fetched, {(llmMs / 1000).toFixed(1)} s of model time
+        </p>
+      </div>
 
       <StepRail trace={trace} />
-
-      <dl className="grid grid-cols-4 border-t border-edge text-center">
-        {[
-          ["Tools", trace.toolCalls.length],
-          ["Model calls", trace.llmCalls.length],
-          ["Evidence", uniqueEvidence],
-          ["Model time", `${(llmMs / 1000).toFixed(1)}s`],
-        ].map(([label, value]) => (
-          <div key={label} className="border-r border-edge px-2 py-3 last:border-0">
-            <dt className="label">{label}</dt>
-            <dd className="mono mt-0.5 text-sm font-medium">{value}</dd>
-          </div>
-        ))}
-      </dl>
 
       <Levers trace={trace} />
 
       {trace.verification ? (
-        <div
-          className={`border-t border-edge px-5 py-3 text-xs ${
-            trace.verification.status === "degraded" ? "text-suspicious" : "text-benign"
-          }`}
-        >
+        <p className={`rise mt-4 text-sm ${trace.verification.status === "degraded" ? "text-suspicious" : "text-benign"}`}>
           Citations {trace.verification.status}
-          {trace.verification.stripped_claims > 0 ? ` · ${trace.verification.stripped_claims} claim(s) stripped` : ""}
-          {trace.verification.repairs_used > 0 ? ` · ${trace.verification.repairs_used} repair(s)` : ""}
-        </div>
+          {trace.verification.stripped_claims > 0 ? `, ${count(trace.verification.stripped_claims, "claim")} removed` : ""}
+          {trace.verification.repairs_used > 0 ? `, ${count(trace.verification.repairs_used, "repair turn")}` : ""}
+        </p>
       ) : null}
 
       {trace.error ? (
-        <div role="alert" className="border-t border-malicious/35 bg-malicious/10 px-5 py-3 text-xs text-malicious">
+        <div role="alert" className="mt-4 rounded-md bg-malicious/10 px-4 py-3 text-sm text-malicious">
           {trace.error}
         </div>
       ) : null}
 
       {trace.toolCalls.length > 0 ? (
-        <div className="max-h-72 overflow-y-auto border-t border-edge">
-          <div className="label px-5 pt-3 pb-1">Tool calls</div>
-          <ol className="px-5 pb-3">
+        <details className="mt-4">
+          <summary className="w-fit cursor-pointer text-[13px] text-dim transition-colors hover:text-accent">Tool calls</summary>
+          <ol className="mt-2 max-h-72 overflow-y-auto">
             {trace.toolCalls.map((call) => (
-              <li key={call.seq} className="flex items-baseline gap-2 border-b border-edge/40 py-1.5 text-xs last:border-0">
-                <span className="mono w-6 shrink-0 text-dim/70">{call.call_seq}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="mono text-text">{call.tool}</span>
-                  <span className="mono block truncate text-[11px] text-dim/80" title={call.args_digest}>
-                    {call.args_digest}
-                  </span>
+              <li key={call.seq} className="rise flex items-baseline gap-3 py-1 text-xs">
+                <span className="mono w-5 shrink-0 text-right text-dim">{call.call_seq}</span>
+                <span className="mono shrink-0 text-accent">{call.tool}</span>
+                <span className="mono min-w-0 flex-1 truncate text-dim" title={call.args_digest}>
+                  {call.args_digest}
                 </span>
                 {call.ok ? (
-                  <span className="mono shrink-0 text-dim">{call.evidence_ids.length} ev</span>
+                  <span className="mono shrink-0 text-dim">{count(call.evidence_ids.length, "record")}</span>
                 ) : (
                   // A failed tool is data the agent handled, not a crash.
                   <span className="shrink-0 text-suspicious" title={call.error ?? ""}>
@@ -160,7 +133,7 @@ export function TraceView({ trace }: { trace: TraceState }) {
               </li>
             ))}
           </ol>
-        </div>
+        </details>
       ) : null}
     </Panel>
   );

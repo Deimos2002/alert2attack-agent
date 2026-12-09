@@ -83,7 +83,7 @@ own. See §4.4.
 flowchart LR
     subgraph browser ["Browser — Vite + React + TS"]
         Q[Alert queue]
-        C[Case detail<br/>+ evidence drawer]
+        C[Case detail<br/>+ evidence panel]
         L[Live trace]
         R[Review form]
     end
@@ -340,9 +340,9 @@ web/
   src/
     api/          generated types from OpenAPI + typed fetch client
     features/
-      queue/       table, filters, severity chips
+      queue/       table, filters, verdicts first
       case/        verdict header, timeline, techniques, scope, actions
-      evidence/    drawer — resolves ev-/rule-/attack- ids
+      evidence/    panel — resolves ev-/rule-/attack- ids
       trace/       SSE hook, step rail, tool-call log, lever badges
       review/      agree/disagree form
     components/   shadcn primitives
@@ -352,7 +352,7 @@ web/
 - Server state lives in TanStack Query, with no Redux. Cases are server state with
   cache invalidation, which is the problem Query exists for.
 - The URL is the state. `/cases/otrf_empire_mimikatz_logonpasswords?ev=ev-0042` is
-  shareable and restores the open drawer. Filters live in query params. This removes
+  shareable and restores the open evidence. Filters live in query params. This removes
   most of what a client store would otherwise hold.
 - SSE goes through a `useInvestigationStream` hook owning the `EventSource` lifecycle,
   reducing events into `{phase, toolCalls[], llmCalls[], levers[], verification}`.

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ErrorBox, Panel, SectionTitle, VERDICT_LABEL, utc } from "../components/ui";
+import { ErrorBox, Section, VERDICT_LABEL, utc } from "../components/ui";
 import { api, type Verdict } from "../lib/api";
 
 const VERDICTS: Verdict[] = ["malicious", "suspicious", "likely_benign", "not_enough_evidence"];
@@ -38,17 +38,15 @@ export function ReviewForm({ jobId, scenarioId }: { jobId: string; scenarioId: s
   });
 
   return (
-    <Panel>
-      <SectionTitle>Your review</SectionTitle>
-
-      <div className="px-5 pb-5">
-        <p className="text-sm text-dim">Do you agree with the verdict?</p>
-        <div className="mt-2 grid grid-cols-2 gap-2">
+    <Section title="Your review">
+      <div>
+        <p className="text-sm">Do you agree with the verdict?</p>
+        <div className="mt-3 flex gap-2">
           <button
             type="button"
             aria-pressed={agrees === true}
             onClick={() => setAgrees(true)}
-            className={`btn ${agrees === true ? "border-benign/60 bg-benign/15 text-benign hover:border-benign/60 hover:bg-benign/15" : ""}`}
+            className="btn"
           >
             Agree
           </button>
@@ -56,14 +54,14 @@ export function ReviewForm({ jobId, scenarioId }: { jobId: string; scenarioId: s
             type="button"
             aria-pressed={agrees === false}
             onClick={() => setAgrees(false)}
-            className={`btn ${agrees === false ? "border-malicious/60 bg-malicious/15 text-malicious hover:border-malicious/60 hover:bg-malicious/15" : ""}`}
+            className="btn"
           >
             Disagree
           </button>
         </div>
 
         {agrees === false ? (
-          <label className="mt-3 flex flex-col gap-1">
+          <label className="rise mt-3 flex flex-col gap-1">
             <span className="label">It should have been</span>
             <select value={verdict} onChange={(e) => setVerdict(e.target.value as Verdict)} className="field">
               {VERDICTS.map((v) => (
@@ -77,7 +75,7 @@ export function ReviewForm({ jobId, scenarioId }: { jobId: string; scenarioId: s
 
         {agrees !== null ? (
           <>
-            <label className="mt-3 flex flex-col gap-1">
+            <label className="rise mt-3 flex flex-col gap-1">
               <span className="label">Why (optional)</span>
               <textarea
                 value={note}
@@ -91,7 +89,7 @@ export function ReviewForm({ jobId, scenarioId }: { jobId: string; scenarioId: s
               type="button"
               disabled={submit.isPending}
               onClick={() => submit.mutate()}
-              className="btn btn-primary mt-3 w-full"
+              className="btn btn-primary mt-3"
             >
               {submit.isPending ? "Saving…" : "Save review"}
             </button>
@@ -104,29 +102,29 @@ export function ReviewForm({ jobId, scenarioId }: { jobId: string; scenarioId: s
           </div>
         ) : null}
 
-        <p className="mt-4 text-xs leading-relaxed text-dim">
+        <p className="mt-4 text-[13px] leading-relaxed text-dim">
           Reviews are kept alongside the run and never change the case file. A disagreement that names a
           verdict becomes a candidate test case for a person to curate.
         </p>
       </div>
 
       {existing && existing.length > 0 ? (
-        <ul className="border-t border-edge px-5 py-2">
+        <ul className="mt-4 space-y-3">
           {existing.map((review) => (
-            <li key={review.id} className="border-b border-edge/40 py-2 text-xs last:border-0">
+            <li key={review.id} className="rise text-[13px]">
               <span className={review.agrees ? "font-medium text-benign" : "font-medium text-malicious"}>
                 {review.agrees
                   ? "Agreed"
                   : `Disagreed: ${review.corrected_verdict ? VERDICT_LABEL[review.corrected_verdict] : "no verdict given"}`}
               </span>
               <div className="mt-0.5 text-dim">
-                {review.reviewer} · <span className="mono">{utc(review.created_at)}</span>
+                {review.reviewer}, <span className="mono">{utc(review.created_at)}</span>
               </div>
               {review.note ? <p className="mt-1 leading-relaxed text-text/90">{review.note}</p> : null}
             </li>
           ))}
         </ul>
       ) : null}
-    </Panel>
+    </Section>
   );
 }

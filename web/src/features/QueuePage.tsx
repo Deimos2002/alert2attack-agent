@@ -1,17 +1,56 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
-import { EmptyState, ErrorBox, Panel, SeverityBadge, Skeleton, VerdictBadge, utc } from "../components/ui";
-import { api, type QueueFilters, type Severity, type Split, type Verdict } from "../lib/api";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { Link, useSearchParams, useViewTransitionState } from "react-router-dom";
+import { EmptyState, ErrorBox, Skeleton, VERDICT_LABEL, VERDICT_TONE, utc } from "../components/ui";
+import { api, type QueueFilters, type ScenarioSummary, type Severity, type Split, type Verdict } from "../lib/api";
 
 // The recorded case the intro points at: a real attack the agent called correctly.
 const FEATURED_CASE = "otrf_cmd_mshta_vbscript_execute_psh";
 
-function Stat({ label, value, tone = "text-text" }: { label: string; value: number | string; tone?: string }) {
+// The rows arrive once per visit. Coming back from a case, the page transition is the motion.
+let arrived = false;
+
+function Row({ row, verdict, index }: { row: ScenarioSummary; verdict: Verdict | undefined; index: number }) {
+  const to = `/cases/${row.scenario_id}`;
+  // Only the row being opened (or returned to) travels; a name must be unique on the page.
+  const moving = useViewTransitionState(to);
   return (
-    <div className="rounded-xl border border-edge bg-panel px-4 py-3">
-      <dt className="label">{label}</dt>
-      <dd className={`mono mt-1 text-2xl font-semibold tracking-tight ${tone}`}>{value}</dd>
-    </div>
+    <tr
+      className={`${arrived ? "" : "rise"} relative transition-colors duration-200 odd:bg-panel hover:bg-raised`}
+      style={{ "--delay": `${Math.min(index, 14) * 22}ms` } as React.CSSProperties}
+    >
+      <td className="w-px py-2.5 pr-3 pl-3 align-top text-[15px] whitespace-nowrap sm:pr-12">
+        {verdict ? (
+          <span
+            className={`block w-fit ${VERDICT_TONE[verdict].text}`}
+            style={moving ? { viewTransitionName: "case-verdict" } : undefined}
+          >
+            {VERDICT_LABEL[verdict]}
+          </span>
+        ) : (
+          <span className="text-dim">Waiting</span>
+        )}
+      </td>
+      <td className="py-2.5 pr-3 align-top">
+        {/* The link covers the whole row, so any click on it opens the case. */}
+        <Link
+          to={to}
+          viewTransition
+          state={{ title: row.rule_title }}
+          className="block w-fit text-[15px] font-medium text-accent after:absolute after:inset-0"
+        >
+          <span className="block w-fit" style={moving ? { viewTransitionName: "case-title" } : undefined}>
+            {row.rule_title}
+          </span>
+        </Link>
+        <div className="mono mt-0.5 text-xs wrap-anywhere text-dim">{row.scenario_id}</div>
+      </td>
+      <td className="mono hidden py-3 pr-6 align-top text-[13px] text-dim md:table-cell">{row.host}</td>
+      <td className="mono hidden py-3 pr-6 align-top text-[13px] whitespace-nowrap text-dim md:table-cell">
+        {utc(row.fired_at).slice(0, 16)}
+      </td>
+      <td className="hidden py-3 pr-3 text-right align-top text-[13px] text-dim capitalize lg:table-cell">{row.severity}</td>
+    </tr>
   );
 }
 
@@ -24,6 +63,12 @@ function Stat({ label, value, tone = "text-text" }: { label: string; value: numb
  */
 export function QueuePage() {
   const [params, setParams] = useSearchParams();
+  useEffect(
+    () => () => {
+      arrived = true;
+    },
+    [],
+  );
 
   const filters: QueueFilters = {
     split: (params.get("split") as Split | null) ?? "",
@@ -35,6 +80,8 @@ export function QueuePage() {
   const { data, isPending, error } = useQuery({
     queryKey: ["scenarios", filters],
     queryFn: () => api.scenarios(filters),
+    // The list narrows in place instead of blinking to a skeleton on each keystroke.
+    placeholderData: keepPreviousData,
   });
 
   // The latest finished run per case, so the queue shows what is already answered.
@@ -56,79 +103,63 @@ export function QueuePage() {
     setParams(next, { replace: true });
   }
 
-  const rows = data ?? [];
-  const urgent = rows.filter((r) => r.severity === "critical" || r.severity === "high").length;
-  const investigated = rows.filter((r) => verdicts.has(r.scenario_id)).length;
+  // Severity is the same for nearly every alert, so what is already answered comes first.
+  const rows = (data ?? []).toSorted(
+    (a, b) => Number(verdicts.has(b.scenario_id)) - Number(verdicts.has(a.scenario_id)),
+  );
+  const waiting = rows.filter((r) => !verdicts.has(r.scenario_id)).length;
 
   return (
-    <div className="rise">
-      <Panel className="px-5 py-4">
-        <p className="max-w-3xl text-[15px] leading-relaxed text-text/90">
-          An investigation agent for EDR alerts. It reads one alert and a window of host telemetry, then
-          writes a verdict, the ATT&amp;CK techniques and next steps. A verifier removes every claim it
-          cannot tie to evidence the agent fetched on that run.
-        </p>
-        <p className="mt-2 max-w-3xl text-sm text-dim">
-          On 10 held-out cases a local 7B model reached the right verdict on 9 (one run, technique
-          grounding on). This demo runs a hosted <span className="mono">gpt-5-mini</span>; cases with a
-          verdict below are recorded runs of it, and Run investigation makes a fresh one.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {verdicts.has(FEATURED_CASE) ? (
-            <Link to={`/cases/${FEATURED_CASE}`} className="btn btn-primary">
-              Start here: a recorded investigation
-            </Link>
-          ) : null}
-          <a href="https://github.com/deimos2002/alert2attack-agent" className="btn" target="_blank" rel="noreferrer">
-            Source and results on GitHub
-          </a>
+    <div className="pt-6">
+      <div className="grid gap-x-16 gap-y-6 lg:grid-cols-[minmax(0,1fr)_30rem]">
+        <div>
+          <h1 className="text-[2rem] leading-tight font-semibold tracking-tight">
+            {data ? `${rows.length} ${filtered ? "matching " : ""}alert${rows.length === 1 ? "" : "s"}, ${waiting} waiting` : "Alerts"}
+          </h1>
+          <p className="mt-4 max-w-[58ch] text-[15px] leading-relaxed">
+            An agent reads one EDR alert and a window of host telemetry, then writes a verdict, the ATT&amp;CK techniques
+            and next steps. A verifier removes every claim it cannot tie to evidence the agent fetched. The agent
+            recommends. A person decides.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {verdicts.has(FEATURED_CASE) ? (
+              <Link to={`/cases/${FEATURED_CASE}`} viewTransition className="btn btn-primary">
+                Open a recorded investigation
+              </Link>
+            ) : null}
+            <a href="https://github.com/deimos2002/alert2attack-agent" className="btn" target="_blank" rel="noreferrer">
+              Source and results
+            </a>
+          </div>
         </div>
-      </Panel>
-
-      <header className="mt-8">
-        <h1 className="text-2xl font-semibold tracking-tight">Alert queue</h1>
-        <p className="mt-1 max-w-2xl text-sm text-dim">
-          Each row is one alert on one host with a boxed window of telemetry. Open a case to run the
-          investigation and check every claim against its evidence.
+        <p className="max-w-[58ch] self-end text-[13px] leading-relaxed text-dim">
+          On 10 held-out cases a local 7B model reached the right verdict on 9 (one run, technique grounding on). This demo
+          runs a hosted <span className="mono">gpt-5-mini</span>. Cases with a verdict below are recorded runs of it, and
+          Run investigation makes a fresh one.
         </p>
-      </header>
+      </div>
 
-      <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label={filtered ? "Matching cases" : "Cases"} value={data ? rows.length : "–"} />
-        <Stat label="High or critical" value={data ? urgent : "–"} tone="text-malicious" />
-        <Stat label="Investigated" value={data ? investigated : "–"} tone="text-benign" />
-        <Stat label="Waiting" value={data ? rows.length - investigated : "–"} />
-      </dl>
-
-      <div className="mt-6 flex flex-wrap items-end gap-3">
-        <label className="flex min-w-56 flex-1 flex-col gap-1 sm:max-w-sm">
-          <span className="label">Search</span>
-          <input
-            type="search"
-            value={filters.q}
-            onChange={(e) => setFilter("q", e.target.value)}
-            placeholder="Host, rule or case id"
-            className="field"
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="label">Severity</span>
-          <select value={filters.severity} onChange={(e) => setFilter("severity", e.target.value)} className="field">
-            <option value="">All</option>
-            <option value="critical">Critical</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="label">Dataset split</span>
-          <select value={filters.split} onChange={(e) => setFilter("split", e.target.value)} className="field">
-            <option value="">All</option>
-            <option value="dev">Dev</option>
-            <option value="test">Test (frozen)</option>
-          </select>
-        </label>
+      <div className="mt-10 flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          aria-label="Search"
+          value={filters.q}
+          onChange={(e) => setFilter("q", e.target.value)}
+          placeholder="Search host, rule or case id"
+          className="field min-w-0 flex-1 basis-60 sm:max-w-sm"
+        />
+        <select aria-label="Severity" value={filters.severity} onChange={(e) => setFilter("severity", e.target.value)} className="field">
+          <option value="">Any severity</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+        <select aria-label="Dataset split" value={filters.split} onChange={(e) => setFilter("split", e.target.value)} className="field">
+          <option value="">Dev and test sets</option>
+          <option value="dev">Dev set</option>
+          <option value="test">Test set (frozen)</option>
+        </select>
         {filtered ? (
           <button type="button" className="btn btn-quiet" onClick={() => setParams({}, { replace: true })}>
             Clear filters
@@ -137,69 +168,30 @@ export function QueuePage() {
       </div>
 
       <div className="mt-4">
-        {error ? <ErrorBox error={error} /> : null}
-
-        <Panel className="overflow-hidden">
-          {isPending ? (
-            <Skeleton rows={6} label="Loading queue" />
-          ) : rows.length === 0 ? (
-            <EmptyState
-              title="No cases match those filters."
-              hint="Loosen the search or clear the filters to see the whole queue."
-              action={
-                <button type="button" className="btn" onClick={() => setParams({}, { replace: true })}>
-                  Clear filters
-                </button>
-              }
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-edge text-left">
-                    <th className="label px-3 py-3 sm:px-5">Severity</th>
-                    <th className="label px-3 py-3">Alert</th>
-                    <th className="label hidden px-3 py-3 lg:table-cell">Host</th>
-                    <th className="label hidden px-3 py-3 lg:table-cell">Fired (UTC)</th>
-                    <th className="label px-3 py-3">Verdict</th>
-                    <th className="label px-5 py-3 text-right">Split</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => {
-                    const verdict = verdicts.get(row.scenario_id);
-                    return (
-                      <tr
-                        key={row.scenario_id}
-                        className="group relative border-b border-edge/60 transition-colors duration-150 last:border-0 hover:bg-raised/70"
-                      >
-                        <td className="px-3 py-3 align-top sm:px-5">
-                          <SeverityBadge severity={row.severity} />
-                        </td>
-                        <td className="px-3 py-3">
-                          {/* The link covers the whole row, so any click on it opens the case. */}
-                          <Link
-                            to={`/cases/${row.scenario_id}`}
-                            className="font-medium text-text after:absolute after:inset-0 group-hover:text-accent"
-                          >
-                            {row.rule_title}
-                          </Link>
-                          <div className="mono mt-0.5 break-all text-[11px] text-dim">{row.scenario_id}</div>
-                        </td>
-                        <td className="mono hidden px-3 py-3 align-top text-xs text-dim lg:table-cell">{row.host}</td>
-                        <td className="mono hidden px-3 py-3 align-top text-xs text-dim lg:table-cell">{utc(row.fired_at)}</td>
-                        <td className="px-3 py-3 align-top">
-                          {verdict ? <VerdictBadge verdict={verdict} /> : <span className="text-xs text-dim/70">Not run</span>}
-                        </td>
-                        <td className="px-5 py-3 text-right align-top text-xs text-dim">{row.split}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
+        {error ? (
+          <ErrorBox error={error} />
+        ) : isPending ? (
+          <Skeleton rows={6} label="Loading queue" />
+        ) : rows.length === 0 ? (
+          <EmptyState title="No alerts match those filters." hint="Loosen the search or clear the filters to see the whole queue." />
+        ) : (
+          <table className="w-full">
+            <thead className="sr-only">
+              <tr>
+                <th>Verdict</th>
+                <th>Alert</th>
+                <th>Host</th>
+                <th>Fired (UTC)</th>
+                <th>Severity</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => (
+                <Row key={row.scenario_id} row={row} verdict={verdicts.get(row.scenario_id)} index={i} />
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );

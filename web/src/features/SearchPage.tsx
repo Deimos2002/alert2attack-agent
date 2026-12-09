@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { EmptyState, ErrorBox, Panel, Spinner } from "../components/ui";
+import { useSearchParams } from "react-router-dom";
+import { EmptyState, ErrorBox, Spinner } from "../components/ui";
 import { api, type SearchHit, type SearchMode } from "../lib/api";
 
 const MODE_HELP: Record<SearchMode, string> = {
@@ -15,11 +15,11 @@ const MODE_HELP: Record<SearchMode, string> = {
 function ChannelBadges({ hit }: { hit: SearchHit }) {
   const ranks = hit.channel_ranks ?? {};
   return (
-    <span className="flex gap-1">
+    <span className="flex flex-wrap gap-x-3">
       {Object.entries(ranks).map(([channel, rank]) => (
         <span
           key={channel}
-          className="mono rounded border border-edge px-1.5 py-0.5 text-[10px] text-dim"
+          className="mono text-xs text-dim"
         >
           {channel} #{rank}
         </span>
@@ -61,35 +61,35 @@ export function SearchPage() {
   const vendored = data?.corpus_source === "vendored";
 
   return (
-    <div className="mx-auto max-w-4xl p-6">
-      <Link to="/" className="text-xs text-accent hover:underline">
-        ← Queue
-      </Link>
-      <h1 className="mt-3 text-xl font-semibold">Search ATT&amp;CK techniques</h1>
-      <p className="mt-1 text-sm text-dim">
-        Describe a behavior in plain words. Hits are candidates, not evidence: an agent still has
-        to look a technique up before it can cite it.
+    <div className="max-w-4xl pt-6">
+      <h1 className="text-[2rem] leading-tight font-semibold tracking-tight">Search ATT&amp;CK techniques</h1>
+      <p className="mt-4 max-w-[58ch] text-[15px] leading-relaxed">
+        Describe a behavior in plain words. Hits are candidates, not evidence: an agent still has to look a technique up
+        before it can cite it.
       </p>
 
       <form
-        className="mt-4 flex flex-wrap gap-2"
+        className="mt-8 flex flex-wrap gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           submit({ q: draft });
         }}
       >
         <input
+          type="search"
+          aria-label="Behavior"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="e.g. a script host runs code downloaded from a URL"
-          className="min-w-[18rem] flex-1 rounded border border-edge bg-panel px-3 py-1.5 text-sm placeholder:text-dim/60 focus:border-accent focus:outline-none"
+          className="field min-w-0 flex-1 basis-72"
         />
         <select
+          aria-label="Search mode"
           value={mode ?? ""}
           onChange={(e) => submit({ mode: e.target.value as SearchMode | "" })}
-          className="rounded border border-edge bg-panel px-3 py-1.5 text-sm"
+          className="field max-w-full"
         >
-          <option value="">Default</option>
+          <option value="">Default mode</option>
           {(data?.available_modes ?? ["lexical"]).map((m) => (
             <option key={m} value={m}>
               {m}: {MODE_HELP[m]}
@@ -98,31 +98,31 @@ export function SearchPage() {
         </select>
         <button
           type="submit"
-          className="rounded border border-accent/40 bg-accent/15 px-3 py-1.5 text-sm text-accent hover:bg-accent/25"
+          className="btn btn-primary"
         >
           Search
         </button>
       </form>
 
       {vendored ? (
-        <div className="mt-3 rounded border border-suspicious/40 bg-suspicious/10 p-3 text-xs text-suspicious">
+        <div className="mt-4 max-w-[70ch] text-sm leading-relaxed text-suspicious">
           Searching the {data?.n_techniques} techniques vendored with the agent, not the full
           ATT&amp;CK catalog. Put the catalog at <span className="mono">datasets/raw/attack_catalog.json</span>{" "}
           for real results.
         </div>
       ) : null}
 
-      <div className="mt-4">
+      <div className="mt-8">
         {error ? <ErrorBox error={error} /> : null}
         {isFetching ? <Spinner label="Searching" /> : null}
 
         {data && !isFetching ? (
-          <Panel>
-            <div className="border-b border-edge px-4 py-2 text-[11px] text-dim">
-              {data.hits.length} results · {data.mode}
-              {data.embedder ? ` · ${data.embedder}` : ""} · {data.n_techniques} techniques
-              {data.catalog_revision ? ` · ${data.catalog_revision}` : ""}
-            </div>
+          <div>
+            <p className="mb-3 text-[13px] text-dim">
+              {data.hits.length} results from {data.n_techniques} techniques, {data.mode} search
+              {data.embedder ? `, ${data.embedder}` : ""}
+              {data.catalog_revision ? `, ${data.catalog_revision}` : ""}
+            </p>
             {data.hits.length === 0 ? (
               <EmptyState
                 title="Nothing matched."
@@ -130,28 +130,23 @@ export function SearchPage() {
               />
             ) : (
               <ol>
-                {data.hits.map((hit) => (
+                {data.hits.map((hit, i) => (
                   <li
                     key={hit.doc_id}
-                    className="flex items-baseline gap-3 border-b border-edge/40 px-4 py-2 last:border-0"
+                    className="rise flex flex-wrap items-baseline gap-x-4 gap-y-1 px-3 py-2.5 odd:bg-panel"
+                    style={{ "--delay": `${i * 25}ms` } as React.CSSProperties}
                   >
                     <span className="mono w-6 text-right text-xs text-dim">{hit.rank}</span>
                     <span className="mono w-24 text-sm text-accent">
                       {hit.doc_id.replace("attack-", "")}
                     </span>
-                    <span className="flex-1 text-sm">{hit.title}</span>
+                    <span className="flex-1 text-[15px] text-accent">{hit.title}</span>
                     <ChannelBadges hit={hit} />
                   </li>
                 ))}
               </ol>
             )}
-          </Panel>
-        ) : null}
-
-        {!q && !data ? (
-          <Panel>
-            <EmptyState title="Type a behavior and press Enter." />
-          </Panel>
+          </div>
         ) : null}
       </div>
     </div>
