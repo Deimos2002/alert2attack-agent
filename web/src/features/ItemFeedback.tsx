@@ -41,7 +41,7 @@ function ReasonForm({
   const [reason, setReason] = useState("");
   return (
     <form
-      className="mt-2 flex flex-col gap-2"
+      className="rise mt-2 flex max-w-md flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (reason.trim()) onSubmit(reason.trim());
@@ -77,8 +77,8 @@ export function ActionDecision({ target, feedback }: { target: string; feedback:
     feedback.submit.mutate({ target, decision, reason }, { onSuccess: () => setRejecting(false) });
 
   return (
-    <div className="mt-3 border-t border-edge/60 pt-3">
-      <p className="text-xs">
+    <div className="mt-3">
+      <p className="text-[13px]">
         {current?.decision === "approve" ? (
           <span className="text-benign">Approved by {current.reviewer}</span>
         ) : current?.decision === "reject" ? (
@@ -139,7 +139,7 @@ export function ClaimDispute({ target, feedback }: { target: string; feedback: F
     );
   }
   return (
-    <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 text-xs">
+    <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 text-[13px]">
       {current ? (
         <span className="text-suspicious">
           Disputed by {current.reviewer}: {current.reason}

@@ -3,7 +3,7 @@
 Analyst UI over the alert2attack investigation agent. Design: [`../docs/DESIGN-console.md`](../docs/DESIGN-console.md).
 
 It has an alert queue, a case view with the telemetry window, a live trace of a
-running investigation, an evidence drawer for citations, an analyst review form,
+running investigation, a process graph and event timeline, an evidence panel for citations, an analyst review form,
 optional sign-in, and a search page over ATT&CK techniques. Everything except the
 search page is covered under Run it and Authentication below; search is described
 in the [main README](../README.md#search).
@@ -56,9 +56,9 @@ npm --prefix web run build
 
 ## Running it without a model
 
-Press Investigate (replay) on any case. The `replay` model is a canned
+Press Run investigation on any case. The `replay` model is a canned
 responder (`alert2attack.agent.replay`) that needs no Ollama and no API key, so the
-whole loop works on a bare checkout: live trace, case file, evidence drawer.
+whole loop works on a bare checkout: live trace, case file, evidence panel.
 
 It is not an investigator and the UI says so next to the button. Everything
 around it is real: the graph runs, tools execute against the store, the ledger

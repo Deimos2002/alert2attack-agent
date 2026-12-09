@@ -1,42 +1,20 @@
 import type { ReactNode } from "react";
-import type { Severity, Verdict } from "../lib/api";
+import type { Verdict } from "../lib/api";
 
 export function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-edge bg-panel ${className}`}>{children}</section>;
+  return <section className={`rounded-lg bg-panel ${className}`}>{children}</section>;
 }
 
-export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+/** One part of a case file: a heading over content, no box around it. */
+export function Section({ title, aside, children }: { title: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 px-5 pt-4 pb-2">
-      <h2 className="text-sm font-semibold text-text">{children}</h2>
-      {aside ? <span className="text-xs text-dim">{aside}</span> : null}
-    </div>
-  );
-}
-
-const SEVERITY_DOT: Record<Severity, string> = {
-  critical: "bg-malicious",
-  high: "bg-malicious",
-  medium: "bg-suspicious",
-  low: "bg-unknown",
-};
-
-const SEVERITY_TEXT: Record<Severity, string> = {
-  critical: "text-malicious",
-  high: "text-malicious",
-  medium: "text-suspicious",
-  low: "text-unknown",
-};
-
-export function SeverityBadge({ severity }: { severity: Severity }) {
-  return (
-    <span className={`inline-flex items-center gap-1.5 text-xs font-medium capitalize ${SEVERITY_TEXT[severity]}`}>
-      <span
-        aria-hidden
-        className={`size-2 rounded-full ${SEVERITY_DOT[severity]} ${severity === "critical" ? "ring-2 ring-malicious/30" : ""}`}
-      />
-      {severity}
-    </span>
+    <section>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-[15px] font-semibold">{title}</h2>
+        {aside ? <span className="text-[13px] text-dim">{aside}</span> : null}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -47,53 +25,40 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
   not_enough_evidence: "Not enough evidence",
 };
 
-export const VERDICT_TONE: Record<Verdict, { text: string; bg: string; border: string; bar: string }> = {
-  malicious: { text: "text-malicious", bg: "bg-malicious/10", border: "border-malicious/35", bar: "bg-malicious" },
-  suspicious: { text: "text-suspicious", bg: "bg-suspicious/10", border: "border-suspicious/35", bar: "bg-suspicious" },
-  likely_benign: { text: "text-benign", bg: "bg-benign/10", border: "border-benign/35", bar: "bg-benign" },
-  not_enough_evidence: { text: "text-unknown", bg: "bg-unknown/10", border: "border-unknown/35", bar: "bg-unknown" },
+export const VERDICT_TONE: Record<Verdict, { text: string; color: string }> = {
+  malicious: { text: "text-malicious", color: "var(--color-malicious)" },
+  suspicious: { text: "text-suspicious", color: "var(--color-suspicious)" },
+  likely_benign: { text: "text-benign", color: "var(--color-benign)" },
+  not_enough_evidence: { text: "text-unknown", color: "var(--color-unknown)" },
 };
-
-export function VerdictBadge({ verdict }: { verdict: Verdict }) {
-  const tone = VERDICT_TONE[verdict];
-  return (
-    <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${tone.text} ${tone.bg} ${tone.border}`}
-    >
-      {VERDICT_LABEL[verdict]}
-    </span>
-  );
-}
 
 /**
  * A citation. Clicking it is the point of the whole console: every claim the
  * agent makes points at something a human can open and check.
  */
-export function EvidenceChip({
-  evidenceId,
+export function EvidenceChips({
+  ids,
+  selected,
   onOpen,
 }: {
-  evidenceId: string;
+  ids: string[];
+  selected: string | null;
   onOpen: (id: string) => void;
 }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(evidenceId)}
-      title={`Open ${evidenceId}`}
-      className="mono rounded border border-accent/25 bg-accent/10 px-1.5 py-0.5 text-[11px] text-accent transition duration-150 hover:border-accent/60 hover:bg-accent/20 active:translate-y-px"
-    >
-      {evidenceId}
-    </button>
-  );
-}
-
-export function EvidenceChips({ ids, onOpen }: { ids: string[]; onOpen: (id: string) => void }) {
   if (ids.length === 0) return null;
   return (
-    <div className="mt-2 flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-x-2 gap-y-1">
       {ids.map((id) => (
-        <EvidenceChip key={id} evidenceId={id} onOpen={onOpen} />
+        <button
+          key={id}
+          type="button"
+          onClick={() => onOpen(id)}
+          aria-pressed={id === selected}
+          title={`Open ${id}`}
+          className="mono px-1 py-0.5 text-xs text-accent underline decoration-mark underline-offset-4 transition duration-200 ease-out hover:bg-raised aria-pressed:bg-accent aria-pressed:text-ink aria-pressed:no-underline"
+        >
+          {id}
+        </button>
       ))}
     </div>
   );
@@ -117,7 +82,7 @@ export function Spinner({ label = "Loading" }: { label?: string }) {
 export function ErrorBox({ error }: { error: unknown }) {
   const message = error instanceof Error ? error.message : String(error);
   return (
-    <div role="alert" className="rounded-lg border border-malicious/35 bg-malicious/10 px-4 py-3 text-sm text-malicious">
+    <div role="alert" className="rounded-lg bg-malicious/10 px-4 py-3 text-sm text-malicious">
       {message}
     </div>
   );

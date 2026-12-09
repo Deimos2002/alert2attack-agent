@@ -36,9 +36,9 @@ export function LoginGate({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="mx-auto mt-24 max-w-sm px-6">
-      <Panel className="p-5">
-        <h1 className="text-lg font-semibold">alert2attack Console</h1>
-        <p className="mt-1 text-xs text-dim">This API requires a sign-in.</p>
+      <Panel className="rise p-6">
+        <h1 className="text-lg font-semibold">alert2attack</h1>
+        <p className="mt-1 text-sm text-dim">This API requires a sign-in.</p>
 
         <form
           className="mt-4 space-y-2"
@@ -50,21 +50,23 @@ export function LoginGate({ children }: { children: React.ReactNode }) {
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
+            aria-label="Username"
             autoComplete="username"
-            className="w-full rounded border border-edge bg-ink px-3 py-1.5 text-sm"
+            className="field w-full bg-ink"
           />
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
+            aria-label="Password"
             placeholder="Password"
-            className="w-full rounded border border-edge bg-ink px-3 py-1.5 text-sm placeholder:text-dim/60"
+            className="field w-full bg-ink"
           />
           <button
             type="submit"
             disabled={login.isPending || !password}
-            className="w-full rounded border border-accent/40 bg-accent/15 px-3 py-1.5 text-sm text-accent hover:bg-accent/25 disabled:opacity-50"
+            className="btn btn-primary w-full"
           >
             {login.isPending ? "Signing in…" : "Sign in"}
           </button>
@@ -76,7 +78,7 @@ export function LoginGate({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
-        <p className="mt-4 text-[11px] text-dim">
+        <p className="mt-4 text-[13px] text-dim">
           Demo-grade auth: one configured operator, no user table, no roles. A real
           deployment puts this behind the organisation&rsquo;s identity provider.
         </p>

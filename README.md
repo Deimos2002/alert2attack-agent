@@ -9,7 +9,7 @@ It is built to assist an analyst, not replace one. The agent recommends and neve
 
 **[Live demo](https://alert2attack-demo.ashyisland-fb3eded8.italynorth.azurecontainerapps.io)**: open one of the four finished sample cases and approve, reject or dispute what the agent wrote, or press Run investigation for a live run (about a minute, 20 a day).
 
-![A finished case file in the console: verdict, summary, citations, and the note that one unsupported claim was removed](docs/img/case.png)
+![A finished case in the console: the verdict, the process graph and event timeline read from telemetry, and the event that raised the alert](docs/img/case.png)
 
 Python, LangGraph, FastAPI, React and TypeScript · measured on [OTRF Security Datasets](https://github.com/OTRF/Security-Datasets) · [MIT](LICENSE)
 
@@ -145,7 +145,7 @@ The goal is to help whoever reviews the alerts, not to close alerts without them
 
 | What the analyst does | Where | What happens |
 |---|---|---|
-| Approve or reject each recommended action | Under every action card | The action shows as pending until someone decides. A rejection needs a reason. The panel counts how many are decided, and nothing in the console is ever executed |
+| Approve or reject each recommended action | Under every recommended action | The action shows as pending until someone decides. A rejection needs a reason. The panel counts how many are decided, and nothing in the console is ever executed |
 | Dispute one claim | Under every timeline entry and technique | The dispute and its reason show next to the item. This corrects a detail, such as a process that is really the backup agent, without rejecting the verdict |
 | Agree or disagree with the verdict | The review panel | A disagreement names the verdict the case should have had |
 | Re-run with guidance | Under Run again | The analyst writes what they know that the telemetry does not show, and the agent runs again with it |
@@ -349,6 +349,7 @@ What it does:
 
 - An alert queue over the 33 scenarios, filterable by split, severity, and free text.
 - A case view with the alert, its boxed telemetry window, and the case file once an investigation has run.
+- A process graph and an event timeline for every case, before any run. Both are read from the recorded events, not from what the agent wrote. A link is drawn only when an event names both of its ends, and clicking it opens that event. What the window does not record, such as a missing parent or PID, is said in words. `web/e2e/processGraph.spec.ts` checks every link in all 33 cases against the raw events.
 - A live trace while an investigation runs: the graph phase, each tool and model call as it happens, the evidence ledger filling up, and the graph levers. A lever that looked at the case and declined to act still shows up, because on a benign LSASS alert that is the interesting part.
 - Citations you can open. Click `ev-0042` in a claim and the console shows the telemetry event the agent fetched. Rule and ATT&CK citations open the rule or technique. A citation the run never fetched returns a 404 and is shown as unverifiable, since the verifier should already have stripped that claim.
 - A search page over ATT&CK techniques. Each hit shows which channel ranked it and where. See [Search](#search).
@@ -373,7 +374,7 @@ No route returns the answer key. `tests/api/test_gold_boundary.py` matches raw r
 
 The API is open unless you configure sign-in, and it logs a warning at startup when it is. Set `CONSOLE_PASSWORD_HASH` to require a bearer token on the data routes (`/health`, `/metrics`, the sign-in route, and `/me` stay open). Make the hash with `uv run python -m alert2attack.api.auth`. This is demo-grade auth: one operator, one scrypt hash, HS256 tokens from PyJWT, no user table or roles. A real deployment would put the console behind the organisation's identity provider. The browser keeps the token in memory rather than `localStorage`, because the console renders command lines from telemetry that an attacker controls.
 
-The API side has tests for each route above. The React side is typechecked and built in CI but has no browser tests yet. Setup details and environment variables are in [`web/README.md`](web/README.md).
+The API side has tests for each route above. The React side is typechecked and built in CI, and the Playwright tests in `web/e2e` run against the image. Setup details and environment variables are in [`web/README.md`](web/README.md).
 
 ### Public demo image
 
