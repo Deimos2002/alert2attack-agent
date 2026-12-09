@@ -43,3 +43,4 @@ hf_cache/
 
 # Generated from the running app; regenerate with the command in web/README.md
 /openapi.json
+web/test-results/

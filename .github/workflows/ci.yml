@@ -84,9 +84,9 @@ jobs:
 
   image:
     # The demo image: API plus the built console, with the Run button asking for
-    # the live model. Published only from main, after the other jobs pass.
+    # the live model. The browser tests open its recorded cases, so they need no
+    # model. Published only from main, and only if they pass.
     needs: [test, web, web-types-are-current]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -96,18 +96,51 @@ jobs:
       - name: Image name (GHCR requires lowercase)
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
+          load: true
           build-args: VITE_AGENT_MODEL=teacher
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Browser tests against the image
+        working-directory: web
+        run: |
+          docker run -d -p 127.0.0.1:8000:8000 "$IMAGE:$GITHUB_SHA"
+          npm ci
+          npx playwright install --with-deps chromium
+          curl --retry 20 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8000/health
+          npm run e2e
+      - name: Publish
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+
+  deploy:
+    # Skipped until AZURE_CLIENT_ID is set for this repository (OIDC, no stored secret).
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    environment: demo
+    concurrency: deploy-demo
+    permissions:
+      id-token: write
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Point the demo at the tested image
+        run: |
+          az containerapp update -n alert2attack-demo -g rg-copilot             --image "ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" --output none
