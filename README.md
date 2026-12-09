@@ -388,7 +388,7 @@ The `Dockerfile` builds one image that serves the API and the built console from
 
 The cap is counted from the job store, so it resets if the store does. With the default in-memory store that means on every restart; set `ALERT2ATTACK_JOBS_DB` on a persistent volume if the cap has to hold across restarts.
 
-The live demo runs this image on Azure Container Apps with one replica kept warm, so there is no cold start. Deploying is a manual step after CI publishes: point the app at the new `ghcr.io/deimos2002/alert2attack-agent:<commit sha>` tag.
+The live demo runs this image on Azure Container Apps with one replica kept warm, so there is no cold start. CI runs the Playwright tests in `web/e2e` against the image before publishing it from `main`. The `deploy` job then points the app at the new commit's tag, using GitHub OIDC. It is skipped until the repository variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` are set; without them, updating the app's image tag is a manual step.
 
 ## Search
 

@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "e2e": "playwright test",
     "typecheck": "tsc -b --noEmit",
     "gen:types": "openapi-typescript ../openapi.json -o src/lib/schema.d.ts"
   },
@@ -18,6 +19,7 @@
     "react-router-dom": "^7.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
