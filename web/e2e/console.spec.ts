@@ -44,6 +44,12 @@ test("the graph and the timeline open the recorded events behind them", async ({
 });
 
 test("a fresh run streams its steps and ends in a case file", async ({ page }) => {
+  // The published image asks for a live model; this test needs no key and spends nothing.
+  await page.route("**/investigations", (route) =>
+    route.request().method() === "POST"
+      ? route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), model: "replay" }) })
+      : route.continue(),
+  );
   await page.goto("/cases/otrf_empire_launcher_vbs");
   await page.getByRole("button", { name: "Run investigation" }).click();
   await expect(page.getByRole("heading", { name: /Live run/ })).toBeVisible();
