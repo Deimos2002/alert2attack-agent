@@ -95,12 +95,16 @@ def test_recorded_runs_are_clean_utf8_end_to_end(monkeypatch: pytest.MonkeyPatch
     """The review saw "high" + U+00E2 U+20AC U+2018 + "access"; the browser must get U+2011."""
     if not RECORDED.exists():
         pytest.skip("recorded runs not on disk (antivirus quarantine on Windows); CI runs this")
-    assert not has_mojibake(RECORDED.read_text(encoding="utf-8"))
+    text = RECORDED.read_text(encoding="utf-8")
+    assert not has_mojibake(text)
     monkeypatch.setenv("ALERT2ATTACK_RECORDED_RUNS", str(RECORDED))
     resp = TestClient(create_app()).get("/investigations")
     body = resp.content.decode("utf-8")
     assert not has_mojibake(body)
-    assert "high" + chr(0x2011) + "access" in body
+    # Not tied to any wording: every non-ASCII character recorded (U+2011, dashes, arrows) arrives intact.
+    special = {ch for ch in text if ord(ch) > 127}
+    assert chr(0x2011) in special
+    assert special <= set(body)
 
 
 def test_a_double_encoded_recording_is_refused(tmp_path: Path) -> None:
