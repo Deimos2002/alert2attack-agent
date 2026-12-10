@@ -38,6 +38,11 @@ def _base(path: str | None) -> str:
     return (path or "").rsplit("\\", 1)[-1]
 
 
+def _is_windows_binary(path: str | None) -> bool:
+    """A binary shipped in the Windows directory (cmd.exe, mshta.exe, whoami.exe, ...)."""
+    return (path or "").lower().replace("/", "\\").startswith(("c:\\windows\\", "\\systemroot\\", "%systemroot%\\"))
+
+
 def _subject(events: list[Event]) -> Event | None:
     """The process the action is about: a cited process_create first, else any cited event with a pid."""
     for creates_only in (True, False):
@@ -85,6 +90,13 @@ def _instruction(
         hunt = f" Hunt proxy and EDR logs for other hosts reaching {c2}." if c2 else ""
         return f"Escalate to incident response with this case file for {host} and account {user}.{hunt}"
     if action is NextAction.BLOCK_HASH:
+        if subject is not None and _is_windows_binary(subject.image):
+            # Blocking cmd.exe or whoami.exe by hash fleet-wide breaks every host that uses it.
+            return (
+                f"Do not block the hash of {_base(subject.image)}: it is a Windows system binary. "
+                f"Restrict it on {host} with an application-control rule (WDAC or AppLocker) and block "
+                "the tooling that launched it instead."
+            )
         if subject is not None and subject.sha256:
             return f"Block SHA-256 {subject.sha256} ({_base(subject.image)}) across the fleet."
         return f"Block the hash of {proc} across the fleet once it is confirmed as attacker tooling."
