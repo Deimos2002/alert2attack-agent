@@ -1,7 +1,8 @@
 """Evidence id grammar.
 
-Three families exist:
+Four families exist:
 - ``ev-NNNN``      a telemetry event returned by a tool in this run
+- ``dec-ev-NNNN``  the decoded -EncodedCommand payload carried by event ``ev-NNNN``
 - ``rule-<slug>``  a vendored Sigma rule looked up in this run
 - ``attack-T####`` an ATT&CK technique looked up in this run
 
@@ -13,7 +14,7 @@ from typing import Annotated
 
 from pydantic import StringConstraints
 
-EVIDENCE_ID_PATTERN = r"^(ev-\d{4,}|rule-[a-z0-9_\-]+|attack-T\d{4}(\.\d{3})?)$"
+EVIDENCE_ID_PATTERN = r"^((?:dec-)?ev-\d{4,}|rule-[a-z0-9_\-]+|attack-T\d{4}(\.\d{3})?)$"
 _EVIDENCE_ID_RE = re.compile(EVIDENCE_ID_PATTERN)
 
 EvidenceId = Annotated[str, StringConstraints(pattern=EVIDENCE_ID_PATTERN)]
@@ -29,3 +30,10 @@ def rule_evidence_id(slug: str) -> str:
 
 def technique_evidence_id(technique_id: str) -> str:
     return f"attack-{technique_id}"
+
+
+DECODED_PREFIX = "dec-"
+
+
+def decoded_evidence_id(event_id: str) -> str:
+    return f"{DECODED_PREFIX}{event_id}"

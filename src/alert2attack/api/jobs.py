@@ -17,6 +17,7 @@ failed on startup rather than leaving the console a spinner that never resolves
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 import uuid
@@ -214,6 +215,17 @@ class SqliteJobStore:
         return int(cur.rowcount)
 
 
+# UTF-8 read as cp1252 and saved again: U+2011 becomes U+00E2 U+20AC U+2018 (a-hat, euro, quote).
+# The first demo recording was captured that way on Windows.
+_MOJIBAKE = re.compile(
+    f"{chr(0xE2)}{chr(0x20AC)}|{chr(0xC2)}[{chr(0xA0)}-{chr(0xBF)}]|{chr(0xC3)}[{chr(0x80)}-{chr(0xBF)}]"
+)
+
+
+def has_mojibake(text: str) -> bool:
+    return _MOJIBAKE.search(text) is not None
+
+
 def load_recorded_runs(store: JobStore, path: str | Path) -> int:
     """Put finished runs recorded from the live demo into ``store``. Returns how many.
 
@@ -221,7 +233,10 @@ def load_recorded_runs(store: JobStore, path: str | Path) -> int:
     they are and never count toward today's live-run cap. Anything that is not a
     succeeded run of a known scenario is refused, so a bad file fails at startup.
     """
-    runs = json.loads(Path(path).read_text(encoding="utf-8"))
+    text = Path(path).read_text(encoding="utf-8")
+    if has_mojibake(text):
+        raise ValueError(f"{path} is double-encoded (UTF-8 read as cp1252); re-export it as UTF-8")
+    runs = json.loads(text)
     for run in runs:
         job = InvestigationJob(**run)
         if job.status != "succeeded" or not job.result or "case_file" not in job.result:

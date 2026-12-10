@@ -22,11 +22,12 @@ from typing import Annotated, Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from alert2attack.agent.trace import LlmCallRecord
+from alert2attack.domain.evidence import DECODED_PREFIX
 from alert2attack.tools.context import ToolCallRecord
 from alert2attack.verify.models import VerificationReport
 
 Phase = Literal["plan", "investigate", "ground", "write", "verify", "repair", "levers"]
-EvidenceKind = Literal["event", "sigma_rule", "attack_technique"]
+EvidenceKind = Literal["event", "decoded_command", "sigma_rule", "attack_technique"]
 
 
 class _Event(BaseModel):
@@ -109,6 +110,8 @@ ProgressEvent = Annotated[
 def evidence_kind(evidence_id: str) -> EvidenceKind:
     if evidence_id.startswith("ev-"):
         return "event"
+    if evidence_id.startswith(DECODED_PREFIX):
+        return "decoded_command"
     if evidence_id.startswith("rule-"):
         return "sigma_rule"
     return "attack_technique"

@@ -43,7 +43,8 @@ def test_get_alert_returns_trigger_and_window(reg: ToolRegistry, ctx: ToolContex
     assert r.data["alert"]["rule_id"] == "win_powershell_encoded_command"
     assert r.data["trigger_event"]["event_id"] == "ev-0004"
     assert r.data["window"] == {"start": "2024-03-12T09:55:00Z", "end": "2024-03-12T10:25:00Z"}
-    assert r.evidence_ids == ["ev-0004"]
+    # The trigger carries an -EncodedCommand payload, so its decoded script is citable too.
+    assert r.evidence_ids == ["ev-0004", "dec-ev-0004"]
 
 
 def test_get_process_found_and_missing(reg: ToolRegistry, ctx: ToolContext) -> None:
@@ -61,7 +62,7 @@ def test_get_process_tree_ancestors_and_descendants(reg: ToolRegistry, ctx: Tool
     assert [a["pid"] for a in r.data["ancestors"]] == [4120, 3344, 1180]  # nearest first
     assert [d["pid"] for d in r.data["descendants"]] == [5304]
     assert r.data["descendants"][0]["depth"] == 1
-    assert set(r.evidence_ids) == {"ev-0004", "ev-0003", "ev-0002", "ev-0001", "ev-0008"}
+    assert set(r.evidence_ids) == {"ev-0004", "dec-ev-0004", "ev-0003", "ev-0002", "ev-0001", "ev-0008"}
     assert r.truncated is False
 
 
@@ -75,7 +76,7 @@ def test_get_process_tree_depth_is_bounded(reg: ToolRegistry, ctx: ToolContext) 
 def test_get_events_for_process_with_kind_filter(reg: ToolRegistry, ctx: ToolContext) -> None:
     r = reg.call(ctx, "get_events_for_process", {"pid": 5288})
     assert [e["event_id"] for e in r.data["events"]] == ["ev-0004", "ev-0005", "ev-0006", "ev-0007"]
-    assert r.evidence_ids == ["ev-0004", "ev-0005", "ev-0006", "ev-0007"]
+    assert r.evidence_ids == ["ev-0004", "dec-ev-0004", "ev-0005", "ev-0006", "ev-0007"]
     reg_only = reg.call(ctx, "get_events_for_process", {"pid": 5288, "kinds": ["registry_set"]})
     assert [e["event_id"] for e in reg_only.data["events"]] == ["ev-0007"]
 
@@ -104,4 +105,14 @@ def test_every_returned_event_is_in_ledger(reg: ToolRegistry, ctx: ToolContext) 
     reg.call(ctx, "get_process_tree", {"pid": 5288, "depth": 2})
     reg.call(ctx, "search_events", {"kind": "network_connect"})
     # depth 2 from 5288: parents 4120 and 3344 (not explorer 1180), child 5304; plus both connects
-    assert ctx.ledger.ids() == {"ev-0002", "ev-0003", "ev-0004", "ev-0005", "ev-0008", "ev-0010"}
+    assert ctx.ledger.ids() == {"ev-0002", "ev-0003", "ev-0004", "dec-ev-0004", "ev-0005", "ev-0008", "ev-0010"}
+
+
+def test_encoded_command_is_decoded_for_the_model(reg: ToolRegistry, ctx: ToolContext) -> None:
+    trigger = reg.call(ctx, "get_alert", {}).data["trigger_event"]
+    decoded = trigger["decoded_command"]
+    assert decoded["evidence_id"] == "dec-ev-0004"
+    assert "185.220.101.4/a.ps1" in decoded["script_preview"]
+    assert "downloads and executes code in memory" in decoded["indicators"]
+    # The Base64 blob itself is shortened so it cannot push the findings past the output limit.
+    assert "decoded in decoded_command" in trigger["command_line"]

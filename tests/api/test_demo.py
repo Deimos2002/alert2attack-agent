@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from alert2attack.api.app import create_app
-from alert2attack.api.jobs import InMemoryJobStore, load_recorded_runs
+from alert2attack.api.jobs import InMemoryJobStore, has_mojibake, load_recorded_runs
 from alert2attack.api.routes.investigations import DAILY_LIVE_RUNS_ENV, capped_model
 
 
@@ -65,6 +65,8 @@ RECORDED = Path(__file__).resolve().parents[2] / "datasets" / "demo" / "recorded
 
 
 def test_recorded_runs_ship_as_finished_cases_whose_citations_resolve(monkeypatch: pytest.MonkeyPatch) -> None:
+    if not RECORDED.exists():
+        pytest.skip("recorded runs not on disk (antivirus quarantine on Windows); CI runs this")
     monkeypatch.setenv("ALERT2ATTACK_RECORDED_RUNS", str(RECORDED))
     client = TestClient(create_app())
 
@@ -86,4 +88,23 @@ def test_a_recorded_run_that_did_not_finish_is_refused(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="not a finished case file"):
+        load_recorded_runs(InMemoryJobStore(), bad)
+
+
+def test_recorded_runs_are_clean_utf8_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The review saw "high" + U+00E2 U+20AC U+2018 + "access"; the browser must get U+2011."""
+    if not RECORDED.exists():
+        pytest.skip("recorded runs not on disk (antivirus quarantine on Windows); CI runs this")
+    assert not has_mojibake(RECORDED.read_text(encoding="utf-8"))
+    monkeypatch.setenv("ALERT2ATTACK_RECORDED_RUNS", str(RECORDED))
+    resp = TestClient(create_app()).get("/investigations")
+    body = resp.content.decode("utf-8")
+    assert not has_mojibake(body)
+    assert "high" + chr(0x2011) + "access" in body
+
+
+def test_a_double_encoded_recording_is_refused(tmp_path: Path) -> None:
+    bad = tmp_path / "runs.json"
+    bad.write_text('[{"summary": "a high' + "".join(map(chr, (0xE2, 0x20AC, 0x2018))) + 'access"}]', encoding="utf-8")
+    with pytest.raises(ValueError, match="double-encoded"):
         load_recorded_runs(InMemoryJobStore(), bad)

@@ -7,15 +7,72 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from alert2attack.domain.events import Event, EventKind
+from alert2attack.domain.evidence import decoded_evidence_id
+from alert2attack.knowledge.powershell import Indicator, decode_powershell
 from alert2attack.tools.context import ToolContext, ToolResult
 from alert2attack.tools.registry import ToolRegistry
 
 MAX_TREE_NODES = 50
 MAX_PAGE = 50
+# Enough of the decoded script to read its shape; the indicators carry the findings.
+DECODED_PREVIEW_CHARS = 400
+
+
+class DecodedCommand(BaseModel):
+    """The -EncodedCommand payload one event carried, decoded. Cited as ``dec-<event_id>``."""
+
+    evidence_id: str
+    event_id: str
+    field: str
+    text: str
+    indicators: list[Indicator]
+
+
+def decode_event(e: Event) -> DecodedCommand | None:
+    for name in ("command_line", "parent_command_line"):
+        value = getattr(e, name)
+        if not value:
+            continue
+        result = decode_powershell(value)
+        if result.decoded is not None:
+            return DecodedCommand(
+                evidence_id=decoded_evidence_id(e.event_id),
+                event_id=e.event_id,
+                field=name,
+                text=result.decoded,
+                indicators=result.indicators,
+            )
+    return None
 
 
 def render_event(e: Event) -> dict[str, Any]:
-    return e.model_dump(mode="json", exclude_none=True)
+    """The event as the model sees it.
+
+    An encoded command line is decoded here rather than left for the model to copy
+    into ``decode_powershell``: a 5,000-character Base64 blob does not survive the
+    tool-output limit, and a truncated copy does not decode.
+    """
+    data = e.model_dump(mode="json", exclude_none=True)
+    decoded = decode_event(e)
+    if decoded is not None:
+        original = str(data[decoded.field])
+        data[decoded.field] = original[:120] + f"…({len(original)} chars; decoded in decoded_command)"
+        data["decoded_command"] = {
+            "evidence_id": decoded.evidence_id,
+            "indicators": [f"{i.label}: {i.value}" if i.value else i.label for i in decoded.indicators],
+            "script_preview": decoded.text[:DECODED_PREVIEW_CHARS],
+        }
+    return data
+
+
+def event_evidence(events: list[Event]) -> list[str]:
+    """Evidence ids for returned events, plus ``dec-`` ids for any payload decoded in them."""
+    ids: list[str] = []
+    for e in events:
+        ids.append(e.event_id)
+        if decode_event(e) is not None:
+            ids.append(decoded_evidence_id(e.event_id))
+    return ids
 
 
 def _iso_z(ts: datetime) -> str:
@@ -76,7 +133,7 @@ def register_telemetry_tools(registry: ToolRegistry) -> None:
                 "trigger_event": render_event(trigger) if trigger else None,
                 "window": {"start": _iso_z(start), "end": _iso_z(end)},
             },
-            evidence_ids=[trigger.event_id] if trigger else [],
+            evidence_ids=event_evidence([trigger]) if trigger else [],
         )
 
     @registry.register(
@@ -89,7 +146,7 @@ def register_telemetry_tools(registry: ToolRegistry) -> None:
         ev = ctx.store.find_process(ctx.case_id, args.pid)
         if ev is None:
             return ToolResult.fail(f"no process_create event for pid {args.pid} inside the case window")
-        return ToolResult(data=render_event(ev), evidence_ids=[ev.event_id])
+        return ToolResult(data=render_event(ev), evidence_ids=event_evidence([ev]))
 
     @registry.register(
         "get_process_tree",
@@ -128,7 +185,7 @@ def register_telemetry_tools(registry: ToolRegistry) -> None:
                 if child.pid is not None:
                     queue.append((child.pid, depth + 1))
 
-        evidence = [root.event_id] + [a.event_id for a in ancestors] + [d.event_id for d, _ in descendants]
+        evidence = event_evidence([root, *ancestors, *(d for d, _ in descendants)])
         return ToolResult(
             data={
                 "root": render_event(root),
@@ -157,7 +214,7 @@ def register_telemetry_tools(registry: ToolRegistry) -> None:
                 "events": [render_event(e) for e in page],
                 "next_offset": args.offset + len(page) if truncated else None,
             },
-            evidence_ids=[e.event_id for e in page],
+            evidence_ids=event_evidence(page),
             truncated=truncated,
         )
 
@@ -191,6 +248,6 @@ def register_telemetry_tools(registry: ToolRegistry) -> None:
                 "events": [render_event(e) for e in page],
                 "next_offset": args.offset + len(page) if truncated else None,
             },
-            evidence_ids=[e.event_id for e in page],
+            evidence_ids=event_evidence(page),
             truncated=truncated,
         )

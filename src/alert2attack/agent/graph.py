@@ -18,7 +18,10 @@ from typing import Any, Literal, TypedDict, cast
 
 from langgraph.graph import END, START, StateGraph
 
+from alert2attack.agent.actions import rewrite_actions
+from alert2attack.agent.bookkeeping import drop_bookkeeping_persistence
 from alert2attack.agent.budget import Budget
+from alert2attack.agent.decoded_payload import apply_decoded_payload, decoded_in_ledger
 from alert2attack.agent.jsonutil import parse_case_file
 from alert2attack.agent.llm import ChatMessage, ChatModel, ChatResponse, ToolCallRequest
 from alert2attack.agent.lsass_fp import apply_lsass_fp_ceiling
@@ -40,7 +43,8 @@ from alert2attack.agent.technique_candidates import technique_candidates_from_le
 from alert2attack.agent.technique_grounding import grounding_query, propose_techniques
 from alert2attack.agent.thin_window import apply_thin_window_ceiling
 from alert2attack.agent.trace import Trace, llm_call_record
-from alert2attack.agent.verdict_floor import apply_verdict_floor
+from alert2attack.agent.verdict_floor import apply_verdict_floor, floor_reason
+from alert2attack.agent.verdict_summary import VERDICT_LABEL, reconcile_summary
 from alert2attack.domain.casefile import ActionRecommendation, CaseFile, Claim, NextAction, Scope, Verdict
 from alert2attack.domain.events import Event
 from alert2attack.domain.evidence import technique_evidence_id
@@ -401,24 +405,49 @@ class InvestigationGraph:
         return after
 
     def _apply_levers(self, case_file: CaseFile) -> CaseFile:
-        """Levers 1, 5 and 6: verdict floor, thin-window abstain, LSASS FP ceiling."""
+        """The deterministic controls after verification, in order.
+
+        Bookkeeping filter, then levers 1, 5 and 6 (verdict floor, thin-window
+        abstain, LSASS FP ceiling), then the decoded-payload lift, which has the
+        last word on the verdict. The summary is reconciled with the final
+        verdict and the actions are rewritten from evidence on every path.
+        """
         self.progress.phase("levers")
         events = self._boxed_events()
-        floored = self._lever(
-            "verdict_floor", case_file, apply_verdict_floor(case_file, self.ctx.knowledge)
+        written = case_file.verdict
+        filtered, dropped = drop_bookkeeping_persistence(case_file, events, self.ctx.knowledge)
+        if dropped:
+            self.trace.add_note(f"bookkeeping_registry: dropped {dropped} persistence item(s)")
+        self.progress.lever(
+            "bookkeeping_registry",
+            fired=bool(dropped),
+            effect=f"dropped {dropped} persistence item(s) resting on BAM/UserAssist writes" if dropped else None,
         )
+        reasons: list[str] = []
+        floored = self._lever(
+            "verdict_floor", filtered, apply_verdict_floor(filtered, self.ctx.knowledge)
+        )
+        if floored.verdict is not filtered.verdict:
+            reasons.append(floor_reason(floored, self.ctx.knowledge))
         capped = self._lever(
             "thin_window", floored, apply_thin_window_ceiling(floored, events)
         )
-        return self._lever(
-            "lsass_fp",
-            capped,
-            apply_lsass_fp_ceiling(
-                capped,
-                events,
-                self.ctx.store.get_alert(self.ctx.case_id),
-            ),
-        )
+        if capped.verdict is not floored.verdict:
+            reasons = ["the boxed window holds only the trigger process, so the attack chain cannot be seen"]
+        alert = self.ctx.store.get_alert(self.ctx.case_id)
+        ceiled = self._lever("lsass_fp", capped, apply_lsass_fp_ceiling(capped, events, alert))
+        if ceiled.verdict is not capped.verdict:
+            reasons = ["the LSASS access has no dump tool or memory-read access behind it"]
+        decoded = decoded_in_ledger(self.ctx.ledger.ids(), self.ctx.store, self.ctx.case_id)
+        lifted, decoded_reason = apply_decoded_payload(ceiled, decoded)
+        lifted = self._lever("decoded_payload", ceiled, lifted)
+        if decoded_reason:
+            reasons = [decoded_reason]
+        if lifted.verdict is not written:
+            self.trace.add_note(f"verdict: written {written.value}, final {VERDICT_LABEL[lifted.verdict]}")
+        reconciled = reconcile_summary(lifted, reasons, decoded=bool(decoded))
+        by_id = {e.event_id: e for e in events}
+        return rewrite_actions(reconciled, alert, by_id, [d for _, d in decoded])
 
     def write_node(self, state: GraphState) -> GraphState:
         self.progress.phase("write")

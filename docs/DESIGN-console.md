@@ -234,6 +234,7 @@ worth not forming.
 | Prefix | Source | Response |
 |---|---|---|
 | `ev-NNNN` | `CaseStore.events` | Full `Event` |
+| `dec-ev-NNNN` | The `-EncodedCommand` carried by `ev-NNNN`, decoded | `Event` plus decoded script and indicators |
 | `rule-<slug>` | Vendored Sigma | Rule yaml + title + tags |
 | `attack-T####` | ATT&CK knowledge base | Name, description, tactic |
 

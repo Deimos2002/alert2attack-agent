@@ -76,7 +76,7 @@ export interface LedgerEvent {
   seq: number;
   elapsed_ms: number;
   evidence_id: string;
-  kind: "event" | "sigma_rule" | "attack_technique";
+  kind: "event" | "decoded_command" | "sigma_rule" | "attack_technique";
 }
 
 export interface LeverEvent {
