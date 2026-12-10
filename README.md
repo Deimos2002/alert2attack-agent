@@ -62,6 +62,8 @@ What the headline numbers mean:
 
 Three sets of numbers, measured in different places. Tables 1 and 2 are not comparable with each other; table 3 reruns table 2's held-out cases.
 
+All three were measured before the December changes: decoded PowerShell as evidence, the registry-bookkeeping filter, the summary that follows the verdict, and the rewritten actions (see [Verdict and safety](#verdict-and-safety)). They have not been re-run since. The decoded-payload rule is known to flip two "not enough evidence" twins to malicious against their answer key, so expect verdict accuracy to move on a re-run.
+
 **1. The recorded test, 13 held-out cases, cloud T4 GPU.** This is how the system got to its baseline.
 
 | Who ran the investigation | Verdict acc | Mean cost | Citations valid | Key-process recall | Action safety |
@@ -121,7 +123,8 @@ flowchart TD
     V -->|errors, retries left| R[Repair]
     R --> V
     V --> S[Safety rules: bookkeeping filter, floor, thin window, LSASS ceiling, decoded payload]
-    S --> O[Case file and trace]
+    S --> F[Summary follows the verdict; actions made specific]
+    F --> O[Case file and trace]
     O --> C[Console: open any citation]
     C --> H[Analyst: approve or reject actions, dispute claims]
     H -.->|guided re-run: a hint, never evidence| P
@@ -135,7 +138,8 @@ flowchart TD
 | Ground | Search ATT&CK using the alert and the events already fetched, then look up the top five hits so they enter the ledger | No |
 | Write | Fill the case-file schema from the ledger digest and tool summaries | Yes |
 | Verify and repair | Check every citation, process id and technique id against the ledger. Two repair turns, then unsupported claims are stripped and the case is marked degraded | Verify: no |
-| Safety rules | Three deterministic checks on the verdict and the recommended actions | No |
+| Safety rules | Deterministic, in this order: drop persistence claims that rest on registry bookkeeping, the verdict floor, the thin-window ceiling, the LSASS ceiling, and the decoded-payload rule, which has the last word on the verdict | No |
+| Summary and actions | Drop summary sentences that state another verdict, then rewrite each action to name the host, account and process, ordered contain, scope, eradicate | No |
 
 The answer key never enters the database the agent can query. That boundary is covered by tests, including one that scans every scenario over HTTP.
 
@@ -183,6 +187,8 @@ Each row is a choice, the reason for it, and the evidence. Where a choice was no
 | Decode encoded PowerShell in the tools, not in the model | A 5,000-character `-enc` blob did not survive the tool-output limit, so the model pasted a truncated copy and reported "padding errors" on a textbook Empire stager | Every event with `-enc` arrives decoded, with named indicators, citable as `dec-ev-NNNN`. Logging tampering, an AMSI bypass or C2 settings in the decoded script make the case malicious, and that rule runs after the ceilings. Not re-measured: it overrides the gold "not enough evidence" on the two Empire launcher twins, whose one event is the full stager |
 | Registry bookkeeping is not persistence | A BAM write (`Services\bam\State\UserSettings`) read as service persistence, and the verdict floor lifted the case on it | Persistence claims and techniques that rest only on BAM, UserAssist or shell-cache writes are dropped before the floor runs |
 | The summary follows the verdict | A rule could move the verdict and leave the model's summary arguing for the old one | Sentences that state another verdict are dropped, and a rule that decided the verdict opens the summary with its reason. A test runs every scenario and fails on any mismatch |
+| Actions name what to act on, in containment order | "Isolate the host" leaves the analyst to work out which host, account and process, and in what order | Each action names the host, account and process (with pid) from the cited events, and the C2 address to hunt for when one was decoded. They are ordered contain, then scope, then eradicate, and a malicious case always gets a containment step. The model's reason is kept after "Why:". Not measured |
+| No fleet-wide hash block for a Windows binary | Live runs recommended blocking the hash of `cmd.exe`, `whoami.exe` and `mshta.exe` across the fleet, which breaks every host that uses them | For a binary under `C:\Windows\` the action says to restrict it on that host with WDAC or AppLocker and to block the tooling that launched it. Binaries elsewhere keep the hash block. Unit-tested, not measured |
 | Asymmetric costs in the metric | Calling an attack benign is worse than calling it suspicious | Lets a change be judged by how wrong its misses are, not only how many |
 
 ### Technique grounding
@@ -220,6 +226,7 @@ Each row is a choice, the reason for it, and the evidence. Where a choice was no
 | A console where every citation opens the record behind it | The claim "it cites its evidence" should be checkable by a reader in one click | Verdict first, then actions, timeline, techniques and scope, each with its citations |
 | A live stream of the run | A local 7B takes one to three minutes; waiting has to be legible | Server-sent events for each phase, tool call and rule |
 | A `replay` responder | A reviewer without a GPU can still drive the real tools, ledger and verifier | The console works with no model; replay is never used in evaluation |
+| Refuse a double-encoded recording | The stored demo runs had been saved through a cp1252 round trip, so the console showed a non-breaking hyphen as three garbled characters | The file was repaired at the source, and the API refuses to start on a recording that is double-encoded. A test checks that every non-ASCII character in the recording reaches the browser intact |
 | A daily cap on live-model runs | A public demo spends real tokens on each run | Past the cap a run uses replay and the job records that it did |
 
 ### Human oversight
@@ -288,7 +295,8 @@ Each experiment is one hypothesis, one method, a measured result and a decision.
 
 ## What is not solved
 
-- **One known wrong case.** `otrf_empire_mimikatz_logonpasswords` is a real credential dump that the LSASS ceiling capped to "likely benign" in the recorded runs. A narrow exception is implemented and unit-tested but has not been re-measured, and the laptop benchmark could not include that case.
+- **Recent rules are not re-measured.** `otrf_empire_mimikatz_logonpasswords` is a real credential dump that the LSASS ceiling capped to "likely benign" in the recorded eval runs. With its PowerShell stager now decoded, the live `gpt-5-mini` demo run calls it malicious, but no eval has been run since, and the laptop benchmark could not include that case. The same rule calls the two Empire launcher "not enough evidence" twins malicious, against their answer key.
+- **One case cannot reach its answer.** The ntdsutil scenario's window holds an Explorer-started `cmd.exe` and its console host, and no `ntdsutil` process. The agent calls it suspicious; the answer key says malicious. Fixing it means widening the window or changing the key.
 - **Technique naming is still weak.** F1 of 0.45 means the agent still names wrong or missing techniques on most cases.
 - **Small samples.** 13 recorded test cases, 10 in the grounding pair. Enough to see a workflow failure, not enough for a confidence interval worth quoting.
 - **Single host, single alert.** No hunting across hosts, no alert ingestion from a real EDR, no multi-tenancy.
@@ -388,11 +396,11 @@ The `Dockerfile` builds one image that serves the API and the built console from
 | `ALERT2ATTACK_WEB_DIST` | Folder holding the built console. Set in the image; unset, the API serves no pages. |
 | `ALERT2ATTACK_TEACHER_BASE_URL`, `ALERT2ATTACK_TEACHER_MODEL`, `OPENAI_API_KEY` | The live model: any OpenAI-compatible endpoint, for example an Azure OpenAI deployment's `/openai/v1`. |
 | `ALERT2ATTACK_DAILY_LIVE_RUNS` | Cap on live-model runs per UTC day. Past it, runs use `replay` and the job records that. Unset means no cap. |
-| `ALERT2ATTACK_RECORDED_RUNS` | A JSON file of finished runs to load at startup with their original ids and dates. The image points it at `datasets/demo/recorded_runs.json`: four live `gpt-5-mini` demo samples on test cases, not part of any evaluation. Three verdicts match the answer key; the Mimikatz credential dump is called suspicious where the key says malicious. |
+| `ALERT2ATTACK_RECORDED_RUNS` | A JSON file of finished runs to load at startup with their original ids and dates. The image points it at `datasets/demo/recorded_runs.json`: four live `gpt-5-mini` demo samples on test cases, not part of any evaluation, re-recorded on the current code in December 2026. All four verdicts match the answer key, including the Mimikatz credential dump, now malicious on its decoded stager. |
 
 The cap is counted from the job store, so it resets if the store does. With the default in-memory store that means on every restart; set `ALERT2ATTACK_JOBS_DB` on a persistent volume if the cap has to hold across restarts.
 
-The live demo runs this image on Azure Container Apps with one replica kept warm, so there is no cold start. CI runs the Playwright tests in `web/e2e` against the image before publishing it from `main`. The `deploy` job then points the app at the new commit's tag, using GitHub OIDC. It is skipped until the repository variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` are set; without them, updating the app's image tag is a manual step.
+The live demo runs this image on Azure Container Apps with one replica kept warm, so there is no cold start. CI runs the Playwright tests in `web/e2e` against the image before publishing it from `main`. The `deploy` job then points the app at the new commit's tag, using GitHub OIDC. It is skipped until the repository variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` are set. They are not set today, so every deploy so far has been the manual step: `az containerapp update --image ghcr.io/deimos2002/alert2attack-agent:<commit sha>` after CI publishes the image.
 
 ## Search
 
@@ -428,9 +436,9 @@ Qdrant runs in memory or embedded on disk by default. `ALERT2ATTACK_QDRANT` acce
 
 - `src/alert2attack/domain`: Pydantic models (events, alert, scenario, evidence ids). No I/O.
 - `src/alert2attack/store`: SQLite `CaseStore`; refuses to load gold labels.
-- `src/alert2attack/knowledge`: vendored Sigma rules, ATT&CK subset, PowerShell decoder.
+- `src/alert2attack/knowledge`: vendored Sigma rules, ATT&CK subset, PowerShell `-enc` decoder and indicator extraction.
 - `src/alert2attack/tools`: sandboxed tools + `EvidenceLedger`.
-- `src/alert2attack/agent`: LangGraph plan/investigate/ground/write/verify/repair, evidence-grounded ATT&CK candidates (`technique_grounding.py`, opt-in), ledger ATT&CK write candidates, post-verify verdict floor, thin-window NEE abstain, LSASS FP ceiling (DR-013 levers 1-6; DR-017 Option A skip), ChatModel, optional budgets (default unbounded), traces, live progress events (`progress.py`), and the `replay` demo responder (`replay.py`, never used by eval).
+- `src/alert2attack/agent`: LangGraph plan/investigate/ground/write/verify/repair, evidence-grounded ATT&CK candidates (`technique_grounding.py`, opt-in), ledger ATT&CK write candidates, post-verify verdict floor, thin-window NEE abstain, LSASS FP ceiling (DR-013 levers 1-6; DR-017 Option A skip), the registry-bookkeeping filter (`bookkeeping.py`), the decoded-payload rule (`decoded_payload.py`), summary-verdict reconciliation (`verdict_summary.py`), the action rewrite (`actions.py`), ChatModel, optional budgets (default unbounded), traces, live progress events (`progress.py`), and the `replay` demo responder (`replay.py`, never used by eval).
 - `src/alert2attack/verify`: deterministic citation verifier + degrade.
 - `src/alert2attack/eval`: metrics, B0 baseline, arm runner, distillation export.
 - `src/alert2attack/api`: FastAPI app with investigations, scenario and evidence routes, an SSE progress stream, analyst reviews, optional single-operator auth, and Prometheus.
@@ -439,7 +447,7 @@ Qdrant runs in memory or embedded on disk by default. `ALERT2ATTACK_QDRANT` acce
 - `web/`: the console (Vite, React, TypeScript). `web/src/lib/schema.d.ts` is generated from the API's OpenAPI document.
 - `scripts/smoke_eval.sh`: offline/live eval smoke; `scripts/render_eval_table.py` merges reports; `scripts/filter_teacher_dev_distill.py` filters teacher-dev JSONL (DR-012 locked); `scripts/prepare_sft_examples.py` / `scripts/train_qlora_sft.py`: N>=12 QLoRA SFT (DR-015); `scripts/lightning_*.sh`: Studio runners (paths via `ALERT2ATTACK_*`, see [`docs/TRAIN.md`](docs/TRAIN.md)).
 - `Dockerfile`: one image with the API and the built console. `docker-compose.yml`: that image plus Ollama (7B pull on first start); published ports bound to `127.0.0.1`.
-- `.github/workflows/ci.yml`: ruff, mypy, and pytest; the console typecheck and build; and a check that the generated TypeScript types match the API; on `main`, it also publishes the image.
+- `.github/workflows/ci.yml`: ruff, mypy, and pytest; the console typecheck and build; and a check that the generated TypeScript types match the API. It builds the image and runs the Playwright tests against it; on `main` it publishes the image, and the `deploy` job is skipped until the Azure variables are set.
 - `reports/`: eval JSON/Markdown outputs (gitignored).
 - `datasets/scenarios/<id>/`: `manifest.yaml` + `events.jsonl` (OTRF-only real telemetry).
 - `tests/fixtures/scenarios/`: synthetic cases for unit tests only (not part of the dataset).
