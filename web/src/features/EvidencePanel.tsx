@@ -153,7 +153,26 @@ export function EvidencePanel({
           <ErrorBox error={error} />
         ) : null}
 
-        {record ? <EventFields event={record} /> : null}
+        {data?.decoded ? (
+          <div className="space-y-3">
+            <h3 className="text-[15px] font-semibold">Decoded -EncodedCommand ({data.decoded.field.replace(/_/g, " ")})</h3>
+            {data.decoded.indicators.length > 0 ? (
+              <ul className="space-y-1 text-sm">
+                {data.decoded.indicators.map((i) => (
+                  <li key={i.kind} className={i.high_severity ? "text-malicious" : undefined}>
+                    {i.label}
+                    {i.value ? <span className="mono text-[13px]"> {i.value}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <pre className="mono max-h-64 overflow-auto rounded bg-ink p-3 text-[12px] leading-relaxed whitespace-pre-wrap wrap-anywhere">
+              {data.decoded.text}
+            </pre>
+          </div>
+        ) : null}
+
+        {record && !data?.decoded ? <EventFields event={record} /> : null}
 
         {data?.rule ? (
           <div className="space-y-3">

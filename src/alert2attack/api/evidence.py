@@ -19,10 +19,11 @@ from pydantic import BaseModel, ConfigDict
 
 from alert2attack.api.scenarios import case_store_for
 from alert2attack.domain.events import Event
-from alert2attack.domain.evidence import is_evidence_id
+from alert2attack.domain.evidence import DECODED_PREFIX, is_evidence_id
 from alert2attack.knowledge.base import AttackTechnique, KnowledgeBase, SigmaRule
+from alert2attack.tools.telemetry import DecodedCommand, decode_event
 
-EvidenceKind = Literal["event", "sigma_rule", "attack_technique"]
+EvidenceKind = Literal["event", "decoded_command", "sigma_rule", "attack_technique"]
 
 
 class EvidenceResolution(BaseModel):
@@ -34,6 +35,7 @@ class EvidenceResolution(BaseModel):
     kind: EvidenceKind
     first_seen_tool_seq: int | None = None
     event: Event | None = None
+    decoded: DecodedCommand | None = None
     rule: SigmaRule | None = None
     technique: AttackTechnique | None = None
 
@@ -54,6 +56,8 @@ def knowledge() -> KnowledgeBase:
 def evidence_kind(evidence_id: str) -> EvidenceKind:
     if evidence_id.startswith("ev-"):
         return "event"
+    if evidence_id.startswith(DECODED_PREFIX):
+        return "decoded_command"
     if evidence_id.startswith("rule-"):
         return "sigma_rule"
     return "attack_technique"
@@ -85,16 +89,19 @@ def resolve(
     seq = ledger[evidence_id]
     kind = evidence_kind(evidence_id)
 
-    if kind == "event":
+    if kind in ("event", "decoded_command"):
         store = case_store_for(scenario_id)
         try:
-            event = store.get_event(scenario_id, evidence_id)
+            event = store.get_event(scenario_id, evidence_id.removeprefix(DECODED_PREFIX))
         finally:
             store.close()
         if event is None:
             raise EvidenceUnresolvable(evidence_id)
+        decoded = decode_event(event) if kind == "decoded_command" else None
+        if kind == "decoded_command" and decoded is None:
+            raise EvidenceUnresolvable(evidence_id)
         return EvidenceResolution(
-            evidence_id=evidence_id, kind=kind, first_seen_tool_seq=seq, event=event
+            evidence_id=evidence_id, kind=kind, first_seen_tool_seq=seq, event=event, decoded=decoded
         )
 
     if kind == "sigma_rule":

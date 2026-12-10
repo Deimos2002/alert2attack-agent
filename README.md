@@ -120,7 +120,7 @@ flowchart TD
     W --> V[Verify citations, no model]
     V -->|errors, retries left| R[Repair]
     R --> V
-    V --> S[Safety rules: floor, thin window, LSASS ceiling]
+    V --> S[Safety rules: bookkeeping filter, floor, thin window, LSASS ceiling, decoded payload]
     S --> O[Case file and trace]
     O --> C[Console: open any citation]
     C --> H[Analyst: approve or reject actions, dispute claims]
@@ -180,6 +180,9 @@ Each row is a choice, the reason for it, and the evidence. Where a choice was no
 | A verdict floor | If the case file already cites a high-severity tactic, "not enough evidence" is the wrong label | Part of the 0.00 to 0.54 move; it only fires on techniques the agent named, which is why grounding mattered later |
 | A thin-window ceiling | A sliver of telemetry around the trigger is not a full attack | The truncated "not enough evidence" twins are all correct in every recorded run |
 | An LSASS false-positive ceiling | LSASS access without signs of a dump is usually a backup or security product | Action safety 1.00: no benign host gets an isolate recommendation. It costs one real case (see [What is not solved](#what-is-not-solved)) |
+| Decode encoded PowerShell in the tools, not in the model | A 5,000-character `-enc` blob did not survive the tool-output limit, so the model pasted a truncated copy and reported "padding errors" on a textbook Empire stager | Every event with `-enc` arrives decoded, with named indicators, citable as `dec-ev-NNNN`. Logging tampering, an AMSI bypass or C2 settings in the decoded script make the case malicious, and that rule runs after the ceilings. Not re-measured: it overrides the gold "not enough evidence" on the two Empire launcher twins, whose one event is the full stager |
+| Registry bookkeeping is not persistence | A BAM write (`Services\bam\State\UserSettings`) read as service persistence, and the verdict floor lifted the case on it | Persistence claims and techniques that rest only on BAM, UserAssist or shell-cache writes are dropped before the floor runs |
+| The summary follows the verdict | A rule could move the verdict and leave the model's summary arguing for the old one | Sentences that state another verdict are dropped, and a rule that decided the verdict opens the summary with its reason. A test runs every scenario and fails on any mismatch |
 | Asymmetric costs in the metric | Calling an attack benign is worse than calling it suspicious | Lets a change be judged by how wrong its misses are, not only how many |
 
 ### Technique grounding

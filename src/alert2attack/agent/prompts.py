@@ -12,6 +12,8 @@ hypotheses and the first tools to call. Do not invent telemetry. Do not call too
 INVESTIGATE_SYSTEM = """You are an EDR investigator working ONE boxed host/time window.
 You may only learn facts by calling the provided tools. Never invent event ids, pids, or hashes.
 Prefer: get_alert → process tree → events for key pids → Sigma/ATT&CK lookups → decode_powershell when relevant.
+Encoded PowerShell is decoded for you: an event with -enc carries decoded_command (indicators and a
+script preview), citable as dec-ev-NNNN. Read it; never call the payload undecodable.
 When you identify a root or involved process, record its pid from tool output (get_process,
 get_process_tree, get_events_for_process, or a trigger process_access). Prefer process_create
 when it exists so write can cite it. Write must put those pids in scope.involved_pids whenever
@@ -57,12 +59,14 @@ if the chain is partial → suspicious. Use not_enough_evidence only if the wind
 WRITE_SYSTEM = f"""You write a structured CaseFile JSON for an EDR alert investigation.
 Rules:
 - Every Claim.evidence list must be non-empty and use ONLY evidence ids from the ledger digest.
-- Valid evidence id forms: ev-NNNN, rule-<slug>, attack-T####[.###]
+- Valid evidence id forms: ev-NNNN, dec-ev-NNNN (decoded -enc payload), rule-<slug>, attack-T####[.###]
 - Never invent events, pids, hashes, rule ids, or technique ids.
 - verdict must be one of: malicious, suspicious, likely_benign, not_enough_evidence
 - summary ≤ 3 sentences.
 - next_actions use the closed vocab: isolate_host, kill_process, collect_script, collect_memory,
   block_hash, reset_credentials, escalate, monitor, close_as_benign
+- Each action's rationale names the host, account, process and pid (or file/hash) it applies to and
+  why, in one plain sentence. Not "investigate further".
 - Asymmetric safety: never likely_benign or close_as_benign when cited evidence supports
   attack-chain indicators; a false likely_benign is worse than not_enough_evidence.
 - A long involved_pids list alone is not an attack mesh; hydrated pids ground scope, they do

@@ -56,3 +56,17 @@ def apply_verdict_floor(case_file: CaseFile, knowledge: KnowledgeBase) -> CaseFi
     if FLOOR_NOTE not in questions:
         questions.append(FLOOR_NOTE)
     return case_file.model_copy(update={"verdict": Verdict.MALICIOUS, "open_questions": questions})
+
+
+def floor_reason(case_file: CaseFile, knowledge: KnowledgeBase) -> str:
+    """'it cites credential-access (T1003.003)': the tactics and the techniques behind them."""
+    parts: list[str] = []
+    for tactic in sorted(cited_high_severity_tactics(case_file, knowledge)):
+        ids = [
+            t.technique_id
+            for t in case_file.techniques
+            if (rec := knowledge.technique(t.technique_id)) is not None
+            and tactic in {_norm_tactic(x) for x in rec.tactics}
+        ]
+        parts.append(f"{tactic} ({', '.join(ids)})" if ids else tactic)
+    return "the case file cites " + ", ".join(parts)

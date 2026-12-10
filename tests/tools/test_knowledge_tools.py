@@ -54,9 +54,20 @@ def test_lookup_attack_technique(ctx: ToolContext) -> None:
 
 def test_decode_powershell_tool_is_derived_not_evidence(ctx: ToolContext) -> None:
     reg = default_registry()
-    trigger = reg.call(ctx, "get_alert", {}).data["trigger_event"]
-    r = reg.call(ctx, "decode_powershell", {"command_line": trigger["command_line"]})
+    raw = ctx.store.get_event(ctx.case_id, "ev-0004")
+    assert raw is not None and raw.command_line is not None
+    r = reg.call(ctx, "decode_powershell", {"command_line": raw.command_line})
     assert r.ok and r.data["encoded"] is True
     assert "185.220.101.4/a.ps1" in r.data["decoded"]
+    # A pasted command line is not tied to an event, so it cannot be cited.
     assert r.evidence_ids == []
-    assert ctx.ledger.ids() == {"ev-0004"}
+    assert ctx.ledger.ids() == frozenset()
+
+
+def test_decode_powershell_by_event_id_is_citable(ctx: ToolContext) -> None:
+    reg = default_registry()
+    r = reg.call(ctx, "decode_powershell", {"event_id": "ev-0004"})
+    assert r.ok and "185.220.101.4/a.ps1" in r.data["text"]
+    assert r.evidence_ids == ["ev-0004", "dec-ev-0004"]
+    assert ctx.ledger.has("dec-ev-0004")
+    assert not reg.call(ctx, "decode_powershell", {"event_id": "ev-0001"}).ok

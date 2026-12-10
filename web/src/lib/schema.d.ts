@@ -395,6 +395,22 @@ export interface components {
             follows_job_id?: string | null;
         };
         /**
+         * DecodedCommand
+         * @description The -EncodedCommand payload one event carried, decoded. Cited as ``dec-<event_id>``.
+         */
+        DecodedCommand: {
+            /** Evidence Id */
+            evidence_id: string;
+            /** Event Id */
+            event_id: string;
+            /** Field */
+            field: string;
+            /** Text */
+            text: string;
+            /** Indicators */
+            indicators: components["schemas"]["Indicator"][];
+        };
+        /**
          * EvalCaseCandidate
          * @description What a curator would paste into a scenario manifest, not a gold label.
          */
@@ -497,10 +513,11 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "event" | "sigma_rule" | "attack_technique";
+            kind: "event" | "decoded_command" | "sigma_rule" | "attack_technique";
             /** First Seen Tool Seq */
             first_seen_tool_seq?: number | null;
             event?: components["schemas"]["Event"] | null;
+            decoded?: components["schemas"]["DecodedCommand"] | null;
             rule?: components["schemas"]["SigmaRule"] | null;
             technique?: components["schemas"]["AttackTechnique"] | null;
         };
@@ -543,6 +560,23 @@ export interface components {
             channel_ranks?: {
                 [key: string]: number;
             };
+        };
+        /** Indicator */
+        Indicator: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /**
+             * Value
+             * @default
+             */
+            value: string;
+            /**
+             * High Severity
+             * @default false
+             */
+            high_severity: boolean;
         };
         /** InvestigationJobResponse */
         InvestigationJobResponse: {

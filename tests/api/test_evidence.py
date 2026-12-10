@@ -56,7 +56,9 @@ def test_ledger_records_first_sighting_not_last() -> None:
 
 def test_resolves_a_cited_event(finished_run: tuple[TestClient, dict[str, Any]]) -> None:
     client, job = finished_run
-    cited = job["result"]["case_file"]["timeline"][0]["evidence"][0]
+    cited = next(
+        eid for entry in job["result"]["case_file"]["timeline"] for eid in entry["evidence"] if eid.startswith("ev-")
+    )
 
     resp = client.get(f"/investigations/{job['id']}/evidence/{cited}")
     assert resp.status_code == 200, resp.text
@@ -72,7 +74,9 @@ def test_resolved_event_matches_the_source_telemetry(
     finished_run: tuple[TestClient, dict[str, Any]],
 ) -> None:
     client, job = finished_run
-    cited = job["result"]["case_file"]["timeline"][0]["evidence"][0]
+    cited = next(
+        eid for entry in job["result"]["case_file"]["timeline"] for eid in entry["evidence"] if eid.startswith("ev-")
+    )
     body = client.get(f"/investigations/{job['id']}/evidence/{cited}").json()
 
     source = next(e for e in load_scenario(SCENARIOS_ROOT / SCENARIO).events if e.event_id == cited)
@@ -131,3 +135,17 @@ def test_evidence_response_carries_no_gold(
     body = client.get(f"/investigations/{job['id']}/evidence/{cited}").text
     for marker in ("GOLD-MARKER", "key_pids", "acceptable_actions", "narrative"):
         assert marker not in body
+
+
+def test_decoded_payload_citation_resolves_to_the_decoded_script(
+    finished_run: tuple[TestClient, dict[str, Any]],
+) -> None:
+    client, job = finished_run
+    cited = {eid for entry in job["result"]["case_file"]["timeline"] for eid in entry["evidence"]}
+    decoded_ids = sorted(eid for eid in cited if eid.startswith("dec-"))
+    assert decoded_ids, "the Empire launcher's decoded payload should be cited"
+    body = client.get(f"/investigations/{job['id']}/evidence/{decoded_ids[0]}").json()
+    assert body["kind"] == "decoded_command"
+    assert body["event"]["event_id"] == decoded_ids[0].removeprefix("dec-")
+    kinds = {i["kind"] for i in body["decoded"]["indicators"]}
+    assert {"amsi_bypass", "script_block_logging_disabled", "c2_path", "user_agent"} <= kinds

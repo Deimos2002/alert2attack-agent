@@ -8,6 +8,7 @@ from alert2attack.domain.evidence import rule_evidence_id, technique_evidence_id
 from alert2attack.knowledge.powershell import decode_powershell as _decode
 from alert2attack.tools.context import ToolContext, ToolResult
 from alert2attack.tools.registry import ToolRegistry
+from alert2attack.tools.telemetry import decode_event
 
 
 class RuleArgs(BaseModel):
@@ -24,7 +25,13 @@ class TechniqueArgs(BaseModel):
 
 class DecodeArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    command_line: str = Field(min_length=1, description="Full command line to inspect")
+    event_id: str | None = Field(
+        default=None,
+        pattern=r"^ev-\d{4,}$",
+        description="Event whose command line (or parent command line) carries the payload. Preferred: "
+        "the full payload is read from telemetry, not copied",
+    )
+    command_line: str | None = Field(default=None, min_length=1, description="Full command line to inspect")
 
 
 def register_knowledge_tools(registry: ToolRegistry) -> None:
@@ -60,10 +67,23 @@ def register_knowledge_tools(registry: ToolRegistry) -> None:
 
     @registry.register(
         "decode_powershell",
-        "Decode a PowerShell -EncodedCommand payload from a command line. Deterministic; the "
-        "evidence remains the process event that carried the command line.",
+        "Decode a PowerShell -EncodedCommand payload and list what it does (AMSI bypass, logging "
+        "tampering, C2 server, URI and user agent). Pass event_id: the decoded script is then citable "
+        "as dec-<event_id>.",
         DecodeArgs,
     )
     def decode_powershell(ctx: ToolContext, args: Any) -> ToolResult:
+        if args.event_id is not None:
+            event = ctx.store.get_event(ctx.case_id, args.event_id)
+            if event is None:
+                return ToolResult.fail(f"no event {args.event_id} inside the case window")
+            decoded = decode_event(event)
+            if decoded is None:
+                return ToolResult.fail(f"{args.event_id} carries no decodable -EncodedCommand payload")
+            return ToolResult(
+                data=decoded.model_dump(), evidence_ids=[event.event_id, decoded.evidence_id]
+            )
+        if args.command_line is None:
+            return ToolResult.fail("pass event_id (preferred) or command_line")
         result = _decode(args.command_line)
         return ToolResult(data=result.model_dump())
