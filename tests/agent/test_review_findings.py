@@ -189,3 +189,59 @@ def test_every_scenario_ends_with_a_summary_that_matches_its_verdict() -> None:
         result = Investigator(llm=chat, budget=Budget(max_tool_calls=8, max_llm_calls=12)).run_scenario(scenario)
         cf = result.case_file
         assert summary_agrees(cf), (scenario.scenario_id, cf.verdict, cf.summary)
+
+
+# -- 4. actions never hash-block a Windows binary ------------------------------
+
+
+@pytest.mark.parametrize(
+    ("image", "blocked"),
+    [
+        (r"C:\Windows\System32\cmd.exe", False),
+        (r"C:\windows\system32\whoami.exe", False),
+        (r"C:\Windows\SysWOW64\mshta.exe", False),
+        (r"C:\Users\pgustavo\AppData\Local\Temp\loader.exe", True),
+    ],
+)
+def test_block_hash_never_targets_a_windows_binary(image: str, blocked: bool) -> None:
+    from datetime import UTC, datetime
+
+    from alert2attack.agent.actions import rewrite_actions
+    from alert2attack.domain.alert import Alert
+    from alert2attack.domain.casefile import ActionRecommendation, Claim
+    from alert2attack.domain.events import Event, EventKind
+
+    event = Event(
+        event_id="ev-0001",
+        kind=EventKind.PROCESS_CREATE,
+        ts=datetime(2026, 1, 1, tzinfo=UTC),
+        host="WS1",
+        user=r"CORP\alice",
+        pid=42,
+        image=image,
+        sha256="ab" * 32,
+    )
+    alert = Alert(
+        alert_id="a",
+        host="WS1",
+        fired_at=event.ts,
+        rule_id="r",
+        rule_title="t",
+        severity="high",
+        trigger_event_id="ev-0001",
+    )
+    cf = CaseFile(
+        verdict=Verdict.MALICIOUS,
+        confidence="high",
+        summary="Test.",
+        next_actions=[
+            ActionRecommendation(
+                action=NextAction.BLOCK_HASH, rationale=Claim(text="block it", evidence=["ev-0001"])
+            )
+        ],
+    )
+    out = rewrite_actions(cf, alert, {"ev-0001": event}, [])
+    text = next(a for a in out.next_actions if a.action is NextAction.BLOCK_HASH).rationale.text
+    assert ("across the fleet" in text) is blocked, text
+    if not blocked:
+        assert "Do not block the hash" in text and "WS1" in text
