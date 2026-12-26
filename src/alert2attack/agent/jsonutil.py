@@ -9,6 +9,8 @@ from typing import Any
 from alert2attack.domain.casefile import CaseFile, clip_summary_sentences
 
 _JSON_RE = re.compile(r"\{.*\}", re.DOTALL)
+# A valid JSON escape, or a lone backslash: models copy Windows paths without doubling them.
+_ESCAPE_RE = re.compile(r'\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})|\\')
 _CASEFILE_FIELDS = frozenset(CaseFile.model_fields)
 
 
@@ -26,7 +28,10 @@ def extract_json_object(text: str) -> dict[str, Any]:
     m = _JSON_RE.search(text)
     if not m:
         raise ValueError("no JSON object in model output")
-    data = json.loads(m.group(0))
+    try:
+        data = json.loads(m.group(0))
+    except json.JSONDecodeError:
+        data = json.loads(_ESCAPE_RE.sub(lambda e: e.group(0) if len(e.group(0)) > 1 else r"\\", m.group(0)))
     if not isinstance(data, dict):
         raise ValueError("JSON root must be an object")
     return data
@@ -39,6 +44,7 @@ def normalize_casefile_dict(payload: dict[str, Any]) -> dict[str, Any]:
     - Alias description → summary only when summary is absent.
     - Default missing confidence to low when a verdict is present.
     - Read a technique id written as its evidence id (attack-T1059.001).
+    - Keep the text of an open question written as a claim.
     - Clip summary to 3 real sentences (not raw `.exe` / `T1218.005` / hostname periods).
     Never invents verdict, techniques, timeline, or evidence ids.
     """
@@ -56,6 +62,11 @@ def normalize_casefile_dict(payload: dict[str, Any]) -> dict[str, Any]:
             if isinstance(t, dict) and isinstance(t.get("technique_id"), str)
             else t
             for t in normalized["techniques"]
+        ]
+    if isinstance(normalized.get("open_questions"), list):
+        normalized["open_questions"] = [
+            q["text"] if isinstance(q, dict) and isinstance(q.get("text"), str) else q
+            for q in normalized["open_questions"]
         ]
     summary = normalized.get("summary")
     if isinstance(summary, str) and summary.strip():

@@ -36,8 +36,8 @@ Evidence
 
 Verdict
 - malicious: the events show an attacker technique at work, such as a script or download run through a
-  system binary, credential dumping, tampering with audit or security settings, or persistence that
-  runs attacker code. One clear command line is enough.
+  system binary, credential dumping, turning off or opening up a security setting (logging, antivirus,
+  firewall), or persistence that runs attacker code. One clear command line is enough.
 - likely_benign: Windows or an installed product doing its own work, such as a service opening a handle
   to LSASS without a memory read or a dump tool. Most alerts are this. Ask who started the trigger, what
   it was told to run and what an attacker would gain. When the answers are ordinary and no other event
@@ -62,7 +62,7 @@ Fields
  "scope": {"root_process": {"text": "...", "evidence": ["ev-0001"]}, "involved_pids": [123],
            "persistence": [{"text": "...", "evidence": ["ev-0001"]}], "beyond_process": false},
  "next_actions": [{"action": "isolate_host", "rationale": {"text": "...", "evidence": ["ev-0001"]}}],
- "open_questions": []}"""
+ "open_questions": ["..."]}"""
 
 
 def read_window_from_env() -> bool:

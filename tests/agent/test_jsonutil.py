@@ -85,6 +85,17 @@ def test_the_timeline_is_put_in_order_without_asking_the_model() -> None:
     assert [e.text for e in parse_case_file(raw).timeline] == ["t1", "t2", "t3"]
 
 
+def test_a_question_written_as_a_claim_keeps_its_text() -> None:
+    questions = [{"text": "Who ran it?", "evidence": ["ev-0001"]}, "What was dumped?"]
+    normalized = normalize_casefile_dict({"open_questions": questions})
+    assert normalized["open_questions"] == ["Who ran it?", "What was dumped?"]
+
+
+def test_a_windows_path_with_single_backslashes_is_read() -> None:
+    raw = r'{"verdict": "malicious", "summary": "wmic ran C:\\Windows\System32\wbem\WMIC.exe", "timeline": []}'
+    assert parse_case_file(raw).summary == r"wmic ran C:\Windows\System32\wbem\WMIC.exe"
+
+
 def test_parse_case_file_raises_on_empty_or_invalid() -> None:
     with pytest.raises(ValueError, match="no JSON object"):
         parse_case_file("")
