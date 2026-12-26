@@ -6,6 +6,8 @@ import json
 import re
 from typing import Any
 
+from pydantic import ValidationError
+
 from alert2attack.domain.casefile import CaseFile, clip_summary_sentences
 
 _JSON_RE = re.compile(r"\{.*\}", re.DOTALL)
@@ -76,5 +78,17 @@ def normalize_casefile_dict(payload: dict[str, Any]) -> dict[str, Any]:
 
 def parse_case_file(raw: str) -> CaseFile:
     """Extract, normalize, and validate CaseFile JSON, timeline in time order. Raises on failure."""
-    case_file = CaseFile.model_validate(normalize_casefile_dict(extract_json_object(raw)))
+    data = normalize_casefile_dict(extract_json_object(raw))
+    try:
+        case_file = CaseFile.model_validate(data)
+    except ValidationError as exc:
+        extra = [error["loc"] for error in exc.errors() if error["type"] == "extra_forbidden"]
+        if not extra:
+            raise
+        for *path, field in extra:  # a field the schema does not have: drop it rather than ask again
+            node: Any = data
+            for step in path:
+                node = node[step]
+            node.pop(field)
+        case_file = CaseFile.model_validate(data)
     return case_file.model_copy(update={"timeline": sorted(case_file.timeline, key=lambda entry: entry.ts)})

@@ -148,3 +148,12 @@ def test_normalize_clips_four_real_sentences_without_inventing_claims() -> None:
     assert cf.summary == "One claim. Two claim. Three claim."
     assert cf.verdict is Verdict.MALICIOUS
     assert cf.techniques[0].technique_id == "T1218.005"
+
+
+def test_a_field_the_schema_does_not_have_is_dropped_not_sent_back() -> None:
+    action = {"action": "monitor", "rationale": {"text": "watch", "evidence": ["ev-0001"]}, "note": "if possible"}
+    raw = {"verdict": "suspicious", "confidence": "low", "summary": "s", "next_actions": [action]}
+    [parsed] = parse_case_file(json.dumps(raw)).next_actions
+    assert parsed.rationale.text == "watch"
+    with pytest.raises(ValidationError):  # anything else still goes back to the model
+        parse_case_file(json.dumps(raw | {"next_actions": [{"action": "reboot", "rationale": action["rationale"]}]}))
