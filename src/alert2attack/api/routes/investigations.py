@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
@@ -28,15 +29,17 @@ from alert2attack.api.evidence import (
 from alert2attack.api.factory import ChatFactory
 from alert2attack.api.jobs import InvestigationJob, JobStore
 from alert2attack.api.progress_hub import ProgressHub
+from alert2attack.api.scenarios import SCENARIO_ID_PATTERN
 from alert2attack.api.service import run_investigation
 from alert2attack.api.sse import event_stream, parse_last_event_id
+from alert2attack.domain.scenario import SCENARIOS_ROOT
 
 log = structlog.get_logger("alert2attack.api")
 router = APIRouter(prefix="/investigations", dependencies=[Depends(require_operator)])
 
 
 class CreateInvestigationRequest(BaseModel):
-    scenario_id: str = Field(min_length=1)
+    scenario_id: str = Field(pattern=SCENARIO_ID_PATTERN)
     model: Literal["ollama", "local-7b", "openai", "teacher", "replay", "scripted"] = "ollama"
     sync: bool = False
     # A guided re-run: a person's hint, and the run it follows.
@@ -132,6 +135,8 @@ def execute(
 
 LIVE_MODELS = frozenset({"ollama", "local-7b", "openai", "teacher"})
 DAILY_LIVE_RUNS_ENV = "ALERT2ATTACK_DAILY_LIVE_RUNS"
+# Counting today's live runs and recording the next one is one step: two requests must not both take the last run.
+_ADMISSION = threading.Lock()
 
 
 def capped_model(model: str, store: JobStore) -> str:
@@ -145,8 +150,7 @@ def capped_model(model: str, store: JobStore) -> str:
     if not raw or model not in LIVE_MODELS:
         return model
     today = datetime.now(UTC).date().isoformat()
-    used = sum(1 for j in store.list(limit=200) if j.model in LIVE_MODELS and j.created_at.startswith(today))
-    return model if used < int(raw) else "replay"
+    return model if store.count_since(today, LIVE_MODELS) < int(raw) else "replay"
 
 
 def validate_model(model: str, *, chat_factory_injected: bool) -> None:
@@ -182,13 +186,17 @@ def create_investigation(
     injected: ChatFactoryInjectedDep,
 ) -> InvestigationJobResponse | JSONResponse:
     validate_model(body.model, chat_factory_injected=injected)
+    # Before a job exists: a run of a case that is not there would still use up a live run.
+    if not (SCENARIOS_ROOT / body.scenario_id / "manifest.yaml").is_file():
+        raise HTTPException(status_code=404, detail=f"unknown scenario id={body.scenario_id!r}")
     if body.follows_job_id is not None:
         previous = get_job_or_404(store, body.follows_job_id)
         if previous.scenario_id != body.scenario_id:
             raise HTTPException(status_code=422, detail="follows_job_id is a run of a different case")
     guidance = (body.guidance or "").strip() or None
-    model = capped_model(body.model, store)
-    job = store.create(scenario_id=body.scenario_id, model=model)
+    with _ADMISSION:
+        model = capped_model(body.model, store)
+        job = store.create(scenario_id=body.scenario_id, model=model)
     # Created here, not in execute: the client gets the job id back and
     # opens the stream immediately, which can beat the background task to
     # the first event.

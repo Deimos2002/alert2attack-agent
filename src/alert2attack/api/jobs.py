@@ -21,6 +21,7 @@ import re
 import sqlite3
 import threading
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -57,6 +58,10 @@ class JobStore(Protocol):
 
     def list(self, *, limit: int = 50) -> list[InvestigationJob]: ...
 
+    def count_since(self, since: str, models: Collection[str]) -> int:
+        """Runs of these models created at or after ``since`` (an ISO date or timestamp)."""
+        ...
+
     def put(self, job: InvestigationJob) -> None:
         """Store a job exactly as given, timestamps included (recorded demo runs)."""
         ...
@@ -86,6 +91,10 @@ class InMemoryJobStore:
         with self._lock:
             jobs = sorted(self._jobs.values(), key=lambda j: j.created_at, reverse=True)
             return jobs[:limit]
+
+    def count_since(self, since: str, models: Collection[str]) -> int:
+        with self._lock:
+            return sum(1 for j in self._jobs.values() if j.model in models and j.created_at >= since)
 
     def put(self, job: InvestigationJob) -> None:
         with self._lock:
@@ -182,6 +191,14 @@ class SqliteJobStore:
                 "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (limit,)
             ).fetchall()
         return [_row_to_job(row) for row in rows]
+
+    def count_since(self, since: str, models: Collection[str]) -> int:
+        marks = ", ".join("?" * len(models))
+        with self._lock:
+            row = self._conn.execute(
+                f"SELECT COUNT(*) FROM jobs WHERE created_at >= ? AND model IN ({marks})", (since, *models)
+            ).fetchone()
+        return int(row[0])
 
     def put(self, job: InvestigationJob) -> None:
         with self._lock, self._conn:

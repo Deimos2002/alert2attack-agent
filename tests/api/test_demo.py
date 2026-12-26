@@ -1,13 +1,17 @@
 """What a public demo needs from the API: a cap on live runs, and the console served alongside."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+from alert2attack.agent.replay import ReplayChat
 from alert2attack.api.app import create_app
-from alert2attack.api.jobs import InMemoryJobStore, has_mojibake, load_recorded_runs
+from alert2attack.api.jobs import InMemoryJobStore, InvestigationJob, has_mojibake, load_recorded_runs
 from alert2attack.api.routes.investigations import DAILY_LIVE_RUNS_ENV, capped_model
+from alert2attack.domain.scenario import SCENARIOS_ROOT
 
 
 def test_live_runs_fall_back_to_replay_once_the_daily_cap_is_reached(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -37,6 +41,44 @@ def test_yesterdays_runs_do_not_count(monkeypatch: pytest.MonkeyPatch) -> None:
     job = store.create(scenario_id="s", model="teacher")
     job.created_at = "2001-01-01T00:00:00+00:00"
     assert capped_model("teacher", store) == "teacher"
+
+
+def test_many_free_runs_do_not_push_live_runs_out_of_the_count(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = InMemoryJobStore()
+    monkeypatch.setenv(DAILY_LIVE_RUNS_ENV, "1")
+    store.create(scenario_id="s", model="teacher")
+    for _ in range(250):
+        store.create(scenario_id="s", model="replay")
+    assert capped_model("teacher", store) == "replay"
+
+
+def test_an_unknown_case_is_refused_and_uses_no_live_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(DAILY_LIVE_RUNS_ENV, "1")
+    store = InMemoryJobStore()
+    client = TestClient(create_app(chat_factory=lambda _model: ReplayChat(), job_store=store))
+    for bad in ("no_such_case", "../demo", "x" * 5000):
+        response = client.post("/investigations", json={"scenario_id": bad, "model": "teacher"})
+        assert response.status_code in (404, 422)
+        assert "datasets" not in response.text  # no server path in the answer
+    assert store.list() == []
+    assert capped_model("teacher", store) == "teacher"
+
+
+def test_two_simultaneous_requests_cannot_both_take_the_last_live_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(DAILY_LIVE_RUNS_ENV, "1")
+
+    class SlowStore(InMemoryJobStore):
+        def create(self, *, scenario_id: str, model: str) -> InvestigationJob:
+            time.sleep(0.05)  # widen the gap between counting and recording
+            return super().create(scenario_id=scenario_id, model=model)
+
+    store = SlowStore()
+    client = TestClient(create_app(chat_factory=lambda _model: ReplayChat(), job_store=store))
+    case = next(p.parent.name for p in sorted(SCENARIOS_ROOT.glob("*/events.jsonl")))
+    body = {"scenario_id": case, "model": "teacher"}
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda _: client.post("/investigations", json=body), range(4)))
+    assert sorted(j.model for j in store.list()) == ["replay", "replay", "replay", "teacher"]
 
 
 def test_console_is_served_beside_the_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -83,7 +83,7 @@ def test_unknown_scenario_sync_fails() -> None:
         "/investigations",
         json={"scenario_id": "does_not_exist", "model": "scripted", "sync": True},
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 404
 
 
 def test_scripted_without_factory_rejected() -> None:

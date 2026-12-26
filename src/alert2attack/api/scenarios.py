@@ -33,7 +33,7 @@ Origin = Literal["otrf", "authored"]
 
 # scenario_id doubles as a directory name, so it is validated against this before
 # it reaches the filesystem. Mirrors the pattern on Scenario.scenario_id.
-SCENARIO_ID_PATTERN = r"^[a-z0-9_]+$"
+SCENARIO_ID_PATTERN = r"^[a-z0-9_]{1,200}$"
 
 
 class ScenarioSummary(BaseModel):
