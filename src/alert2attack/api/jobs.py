@@ -67,6 +67,9 @@ class JobStore(Protocol):
         ...
 
 
+MAX_FINISHED_REPLAYS = 500
+
+
 class InMemoryJobStore:
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -86,6 +89,10 @@ class InMemoryJobStore:
         job.touch()
         with self._lock:
             self._jobs[job.id] = job
+            # Replays are free, so nothing else limits them on a public demo. Live runs stay: the daily cap counts them.
+            replays = [j.id for j in self._jobs.values() if j.model == "replay" and j.status in ("succeeded", "failed")]
+            for old in replays[:-MAX_FINISHED_REPLAYS]:
+                del self._jobs[old]
 
     def list(self, *, limit: int = 50) -> list[InvestigationJob]:
         with self._lock:

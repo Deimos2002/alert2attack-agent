@@ -9,7 +9,13 @@ from fastapi.testclient import TestClient
 
 from alert2attack.agent.replay import ReplayChat
 from alert2attack.api.app import create_app
-from alert2attack.api.jobs import InMemoryJobStore, InvestigationJob, has_mojibake, load_recorded_runs
+from alert2attack.api.jobs import (
+    MAX_FINISHED_REPLAYS,
+    InMemoryJobStore,
+    InvestigationJob,
+    has_mojibake,
+    load_recorded_runs,
+)
 from alert2attack.api.routes.investigations import DAILY_LIVE_RUNS_ENV, capped_model
 from alert2attack.domain.scenario import SCENARIOS_ROOT
 
@@ -50,6 +56,19 @@ def test_many_free_runs_do_not_push_live_runs_out_of_the_count(monkeypatch: pyte
     for _ in range(250):
         store.create(scenario_id="s", model="replay")
     assert capped_model("teacher", store) == "replay"
+
+
+def test_finished_replays_do_not_fill_the_memory_and_live_runs_stay() -> None:
+    store = InMemoryJobStore()
+    live = store.create(scenario_id="s", model="teacher")
+    running = store.create(scenario_id="s", model="replay")
+    for _ in range(MAX_FINISHED_REPLAYS + 50):
+        job = store.create(scenario_id="s", model="replay")
+        job.status = "succeeded"
+        store.update(job)
+    kept = store.list(limit=10_000)
+    assert len(kept) == MAX_FINISHED_REPLAYS + 2
+    assert store.get(live.id) and store.get(running.id) and store.get(job.id)
 
 
 def test_an_unknown_case_is_refused_and_uses_no_live_run(monkeypatch: pytest.MonkeyPatch) -> None:
