@@ -174,12 +174,13 @@ class InvestigationGraph:
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
+        json_object: bool = False,
     ) -> ChatResponse:
         if not self.budget.consume_llm():
             self.trace.add_note(f"{role}: llm budget exhausted")
             return ChatResponse(content="BUDGET_EXHAUSTED")
         started = perf_counter()
-        resp = self.llm.complete(messages, tools=tools, tool_choice=tool_choice)
+        resp = self.llm.complete(messages, tools=tools, tool_choice=tool_choice, json_object=json_object)
         record = llm_call_record(
             seq=len(self.trace.llm_calls) + 1,
             role=role,
@@ -538,7 +539,7 @@ class InvestigationGraph:
                     ),
                 ),
             ]
-        resp = self._llm("write", messages)
+        resp = self._llm("write", messages, json_object=self.read_window)
         attempt_raw = resp.content or ""
         case_file: CaseFile | None = None
         first_exc: Exception | None = None
@@ -568,7 +569,7 @@ class InvestigationGraph:
                             ),
                         ),
                     ]
-                    resp2 = self._llm("write", retry_messages)
+                    resp2 = self._llm("write", retry_messages, json_object=self.read_window)
                     attempt_raw = resp2.content or ""
                     continue
                 self.trace.add_note(f"write: parse failed twice: {exc!r}")
@@ -662,7 +663,7 @@ class InvestigationGraph:
                 ),
             ),
         ]
-        resp = self._llm("repair", messages)
+        resp = self._llm("repair", messages, json_object=self.read_window)
         repairs_used = int(state.get("repairs_used") or 0) + 1
         try:
             repaired = parse_case_file(resp.content or "")

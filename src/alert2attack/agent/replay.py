@@ -109,8 +109,11 @@ class ReplayChat:
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
+        json_object: bool = False,
     ) -> ChatResponse:
         self._turn += 1
+        if json_object:  # asked to write: the single-call read has no plan or tool turns before this
+            self._turn = max(self._turn, 5)
         if self._delay:
             sleep(self._delay)
 

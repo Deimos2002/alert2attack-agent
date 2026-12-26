@@ -52,8 +52,9 @@ class FakeLiveChat:
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
+        json_object: bool = False,
     ) -> ChatResponse:
-        del messages, tools, tool_choice
+        del messages, tools, tool_choice, json_object
         if not self._responses:
             raise RuntimeError("FakeLiveChat: no responses left")
         return self._responses.pop(0)

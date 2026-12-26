@@ -7,6 +7,7 @@ import pytest
 from alert2attack.agent.budget import Budget
 from alert2attack.agent.investigator import Investigator
 from alert2attack.agent.llm import ChatResponse, ScriptedChat, ToolCallRequest
+from alert2attack.agent.replay import ReplayChat
 from alert2attack.agent.window_read import READ_WINDOW_ENV, event_lines, read_window_from_env, search_order
 from alert2attack.domain.events import EventKind
 from alert2attack.domain.scenario import Scenario
@@ -45,6 +46,15 @@ def test_one_model_call_sees_every_event(downloader_scenario: Scenario) -> None:
     prompt = "\n".join(str(m["content"]) for m in result.trace.llm_calls[0].messages)
     for event in downloader_scenario.events:
         assert f"\n{event.event_id} " in prompt
+    assert result.verification is not None and result.verification.status == "passed"
+
+
+def test_the_replay_model_still_finishes_a_case(downloader_scenario: Scenario) -> None:
+    """The demo falls back to it past the daily cap; it answers by turn, and here the first turn is the write."""
+    agent = Investigator(llm=ReplayChat(delay_s=0), budget=Budget(), read_window=True)
+    result = agent.run_scenario(downloader_scenario)
+    assert result.case_file.summary.startswith("Replay responder")
+    assert len(result.trace.llm_calls) == 1
     assert result.verification is not None and result.verification.status == "passed"
 
 

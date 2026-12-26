@@ -52,6 +52,7 @@ class ChatModel(Protocol):
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
+        json_object: bool = False,
     ) -> ChatResponse: ...
 
 
@@ -133,8 +134,9 @@ class ScriptedChat:
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
+        json_object: bool = False,
     ) -> ChatResponse:
-        del tools, tool_choice
+        del tools, tool_choice, json_object
         self.calls.append(list(messages))
         if not self._responses:
             raise RuntimeError("ScriptedChat: no responses left")
@@ -175,6 +177,7 @@ class OpenAICompatibleChat:
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
+        json_object: bool = False,
     ) -> ChatResponse:
         kwargs: dict[str, Any] = {
             "model": self._model,
@@ -189,6 +192,8 @@ class OpenAICompatibleChat:
             kwargs["tools"] = tools
             if tool_choice is not None:
                 kwargs["tool_choice"] = tool_choice
+        if json_object:
+            kwargs["response_format"] = {"type": "json_object"}
         completion = self._client.chat.completions.create(**kwargs)
         msg = completion.choices[0].message
         return ChatResponse(
