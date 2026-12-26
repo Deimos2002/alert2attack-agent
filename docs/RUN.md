@@ -156,11 +156,10 @@ Default model is `qwen2.5:7b-instruct` for ~8 GB VRAM (e.g. RTX 4060 mobile).
 
 ## Windows note
 
-Some OTRF scenario files contain real malware-like command lines (e.g. encoded PowerShell /
-`regsvr32`). Windows Defender may block reading them (`OSError: [Errno 22]`). Mitigations:
+Five recorded logs hold a real encoded PowerShell stager, which Windows Defender deletes from a plain text file
+(and from a gzip). They ship as `events.zip` with the password `infected`, the usual way to share such samples,
+and the loader reads them in memory. No Defender exclusion is needed; do not extract them.
 
-1. Add a Defender exclusion for your clone (e.g. `C:\src\alert2attack`)
-2. Or delete / quarantine only the blocked folder under `datasets/scenarios/`
-3. Eval loads by split first, so a blocked dev file should not block `--split test`
+If Defender flags another log, archive it from its folder and delete the plain file:
 
-Prefer cloning to `C:\src\...`, not Desktop/OneDrive.
+`7z a -tzip -pinfected -mem=ZipCrypto events.zip events.jsonl`

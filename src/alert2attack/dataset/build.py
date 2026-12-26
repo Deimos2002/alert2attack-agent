@@ -122,6 +122,7 @@ def write_scenario_dir(scenario: Scenario, out_dir: Path) -> Path:
     with (out_dir / "events.jsonl").open("w", encoding="utf-8") as f:
         for e in scenario.events:
             f.write(e.model_dump_json(exclude_none=True) + "\n")
+    (out_dir / "events.zip").unlink(missing_ok=True)  # the loader prefers the archive; this one is now out of date
     return out_dir
 
 

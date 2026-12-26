@@ -30,20 +30,12 @@ NTDS = "otrf_cmd_dumping_ntds_dit_file_ntdsutil"
 BAM_WRITE = "ev-0029"  # HKLM\...\Services\bam\State\UserSettings\<sid>\...\conhost.exe
 
 
-def _readable(scenario_id: str) -> bool:
-    # Windows Defender quarantines some OTRF Empire event files on developer machines.
-    # CI (Linux) always has them; skipping here only keeps a local run usable.
-    return (SCENARIOS_ROOT / scenario_id / "events.jsonl").exists()
-
-
 def _write(payload: dict[str, Any]) -> list[ChatResponse]:
     raw = json.dumps(payload)
     return [ChatResponse(content=raw)] * 4
 
 
 def _run(scenario_id: str, responses: list[ChatResponse]) -> InvestigationResult:
-    if not _readable(scenario_id):
-        pytest.skip(f"{scenario_id} events not on disk (antivirus quarantine)")
     return Investigator(
         llm=ScriptedChat(responses), budget=Budget(max_tool_calls=12, max_llm_calls=12), max_repairs=1
     ).run_scenario(load_scenario(SCENARIOS_ROOT / scenario_id))

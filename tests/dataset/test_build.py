@@ -1,4 +1,6 @@
 import json
+import re
+from base64 import b64encode
 from pathlib import Path
 
 from alert2attack.dataset.build import build_scenario_from_records, write_scenario_dir
@@ -9,7 +11,10 @@ FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "otrf" / "sample_sy
 
 
 def test_build_scenario_from_fixture(tmp_path: Path) -> None:
-    records = [json.loads(line) for line in FIXTURE.read_text().splitlines() if line.strip()]
+    # This test writes the log to disk, where an antivirus deletes the recorded payload. Any encoded command will do.
+    harmless = b64encode("Write-Output harmless".encode("utf-16-le")).decode()
+    lines = re.sub(r"[A-Za-z0-9+/]{100,}={0,2}", harmless, FIXTURE.read_text()).splitlines()
+    records = [json.loads(line) for line in lines if line.strip()]
     scenario = build_scenario_from_records(
         records,
         scenario_id="otrf_empire_vbs_001",
