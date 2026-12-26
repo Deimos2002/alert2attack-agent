@@ -552,7 +552,7 @@ def test_lsass_fp_write_is_capped_and_containment_stripped() -> None:
 
 def test_lsass_dumpert_write_is_not_capped() -> None:
     scenario = load_scenario(SCENARIOS_ROOT / "otrf_cmd_lsass_memory_dumpert_syscalls")
-    raw = _lsass_write_json(evidence="ev-0029")
+    raw = _lsass_write_json(evidence=scenario.alert.trigger_event_id)
     result = Investigator(
         llm=ScriptedChat(
             [
@@ -571,7 +571,7 @@ def test_lsass_dumpert_write_is_not_capped() -> None:
 
 def test_lsass_logonpasswords_empire_whoami_is_not_capped() -> None:
     scenario = load_scenario(SCENARIOS_ROOT / "otrf_empire_mimikatz_logonpasswords")
-    raw = _lsass_write_json(evidence="ev-0018")
+    raw = _lsass_write_json(evidence=scenario.alert.trigger_event_id)
     result = Investigator(
         llm=ScriptedChat(
             [

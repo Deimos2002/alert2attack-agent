@@ -1,0 +1,19 @@
+title: Logon Script Set In The Registry
+slug: win_logon_script_registry
+status: experimental
+description: >
+  Detects a value written to UserInitMprLogonScript, a script Windows runs when the user logs on.
+references:
+  - https://github.com/SigmaHQ/sigma
+  - https://attack.mitre.org/techniques/T1037/001/
+tags:
+  - attack.persistence
+  - attack.t1037.001
+level: high
+falsepositives:
+  - Logon scripts set by administrators
+detection:
+  selection:
+    TargetObject|endswith:
+      - '\Environment\UserInitMprLogonScript'
+  condition: selection

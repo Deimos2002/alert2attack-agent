@@ -3,16 +3,16 @@ split: dev
 origin: otrf
 description: OTRF-derived boxed case for otrf_cmd_psexec_lsa_secrets_dump
 window:
-  start: '2020-10-19T07:30:46.245000Z'
-  end: '2020-10-19T07:30:46.322000Z'
+  start: '2020-10-19T07:30:46.099000Z'
+  end: '2020-10-19T07:30:46.400000Z'
 alert:
   alert_id: alr-ets_dump
   host: WORKSTATION5
   fired_at: '2020-10-19T07:30:46.251000Z'
-  rule_id: win_powershell_encoded_command
-  rule_title: Suspicious Encoded PowerShell Command Line
+  rule_id: win_susp_reg_save_hive
+  rule_title: Registry Hive Saved To A File
   severity: high
-  trigger_event_id: ev-0007
+  trigger_event_id: ev-0008
 gold:
   verdict: malicious
   techniques:

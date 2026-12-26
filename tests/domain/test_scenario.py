@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from alert2attack.dataset.build import write_scenario_dir
 from alert2attack.domain.scenario import SCENARIOS_ROOT, Scenario, iter_scenarios, load_scenario
 
 
@@ -35,6 +36,21 @@ def test_duplicate_event_ids_rejected(scenario_dir: Path) -> None:
     events.write_text("\n".join(lines + [lines[0]]) + "\n")
     with pytest.raises(ValidationError, match="duplicate"):
         load_scenario(scenario_dir)
+
+
+def test_logs_an_antivirus_would_remove_load_from_their_archive() -> None:
+    archived = sorted(SCENARIOS_ROOT.glob("*/events.zip"))
+    assert archived
+    for path in archived:
+        assert not (path.parent / "events.jsonl").exists()  # one copy only: two could disagree
+        assert load_scenario(path.parent).events
+
+
+def test_a_rebuilt_log_replaces_its_archive(tmp_path: Path, downloader_scenario: Scenario) -> None:
+    (tmp_path / "events.zip").write_bytes(b"old")
+    write_scenario_dir(downloader_scenario, tmp_path)
+    assert not (tmp_path / "events.zip").exists()
+    assert load_scenario(tmp_path).events == downloader_scenario.events
 
 
 def test_window_end_after_start(scenario_dir: Path) -> None:

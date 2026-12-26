@@ -85,6 +85,15 @@ def test_list_is_newest_first_and_respects_limit(store: JobStore) -> None:
     )
 
 
+def test_count_since_counts_the_named_models_from_that_day(store: JobStore) -> None:
+    for model in ("teacher", "ollama", "replay"):
+        store.create(scenario_id="mini_001", model=model)
+    day = "2001-01-01T10:00:00+00:00"
+    store.put(InvestigationJob(id="old", scenario_id="mini_001", model="teacher", created_at=day))
+    assert store.count_since("2001-01-02", {"teacher", "ollama"}) == 2
+    assert store.count_since("2001-01-01", {"teacher"}) == 2
+
+
 def test_ids_are_unique(store: JobStore) -> None:
     ids = {store.create(scenario_id="mini_001", model="scripted").id for _ in range(20)}
     assert len(ids) == 20

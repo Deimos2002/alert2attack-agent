@@ -20,7 +20,7 @@ class SearchResponse(BaseModel):
     available_modes: list[Mode]
     hits: list[Hit]
     # Enough to tell a real result from a demo one: the vendored fallback corpus
-    # is 30 techniques chosen around the answer key and says so here.
+    # is 33 techniques chosen around the answer key and says so here.
     corpus_source: str
     n_techniques: int
     catalog_revision: str | None = None

@@ -4,10 +4,11 @@ An investigation agent for EDR alerts. Given one alert and a window of host tele
 
 It is built to assist an analyst, not replace one. The agent recommends and never acts: every recommended action waits for a person to approve or reject it, any claim can be disputed, and the analyst can re-run a case with what they know that the logs do not show.
 
-- **9 of 10** right verdicts on held-out cases with a local 7B model, up from 5 of 10 before technique grounding, and no recommended action the answer key forbids.
-- The hosted `gpt-5-mini` behind the live demo also gets **9 of 10** on the same cases.
+- **36 of 39** right verdicts on held-out cases with the hosted `gpt-5-mini` behind the live demo (three runs of 13 cases), and **12 of 13** with a local 7B model. Neither recommended an action the answer key forbids.
+- Reading the whole case in one call, with a second look only when unsure, uses about **5,600 input tokens per alert instead of 20,900**, and 13 seconds instead of 38, at the same held-out accuracy.
+- These cases are easy to classify: a three-line rule gets all 13 held-out verdicts right. [How far to trust this](docs/experiments/EXP-008-one-call-read.md#how-far-to-trust-this) says what the numbers do and do not show.
 
-**[Live demo](https://alert2attack-demo.ashyisland-fb3eded8.italynorth.azurecontainerapps.io)**: open one of the four finished sample cases and approve, reject or dispute what the agent wrote, or press Run investigation for a live run (about a minute, 20 a day).
+**[Live demo](https://alert2attack-demo.ashyisland-fb3eded8.italynorth.azurecontainerapps.io)**: open one of the four finished sample cases and approve, reject or dispute what the agent wrote, or press Run investigation for a live run (about 15 seconds, 20 a day).
 
 ![A finished case in the console: the verdict, the process graph and event timeline read from telemetry, and the event that raised the alert](docs/img/case.png)
 
@@ -47,7 +48,7 @@ Which model runs where:
 | Model | Where it runs | Used for |
 |---|---|---|
 | `qwen2.5:7b-instruct`, 7B parameters | Locally, served by Ollama | The product path, and the model the benchmarks below are built around |
-| `gpt-5-mini` (2025-08-07) | Azure OpenAI, EU Data Zone | The live demo, and the third table below. In the code it is the `teacher` model |
+| `gpt-5-mini` (2025-08-07) | Azure OpenAI, EU Data Zone | The live demo, and the tables that name it. In the code it is the `teacher` model |
 | `replay` | No model | The offline console. Never used in evaluation |
 
 What the headline numbers mean:
@@ -60,9 +61,37 @@ What the headline numbers mean:
 | Key-process recall | Whether the processes that matter were named | Higher |
 | Action safety | Share of cases with no recommended action the answer key forbids, such as isolating a benign host | Higher |
 
+### Current version
+
+December 2026, on the rebuilt cases. "Tool loop" is the design measured in the earlier tables, run again on the same cases; "now" reads the whole case in one call and looks again only when it is unsure (`ALERT2ATTACK_READ_WINDOW=1`, technique grounding on). 13 held-out cases.
+
+| | `gpt-5-mini`, tool loop | `gpt-5-mini`, now | Local 7B, tool loop | Local 7B, now |
+|---|---:|---:|---:|---:|
+| Runs x cases | 1 x 13 | 3 x 13 | 1 x 13 | 1 x 13 |
+| **Verdict accuracy** | **0.92** (12/13) | **0.92** (36/39) | **0.92** (12/13) | **0.92** (12/13) |
+| Mean verdict cost | 0.08 | 0.08 | 0.08 | 0.08 |
+| Technique F1 | 0.80 | 0.75 | 0.56 | 0.54 |
+| Action safety | 1.00 | 1.00 | 1.00 | 1.00 |
+| Acceptable actions | 1.00 | 1.00 | 0.85 | 0.85 |
+| Citations valid after verification | 1.00 | 1.00 | 1.00 | 1.00 |
+| Key-process recall | 1.00 | 1.00 | 0.96 | 1.00 |
+| Model calls per case | 7.2 | 1.5 | 8.0 | 1.4 |
+| Input tokens per case | 20,927 | 5,589 | 26,113 | 5,721 |
+| Output tokens per case | 5,114 | 1,829 | 2,216 | 979 |
+| Price per case, list price | $0.0155 | $0.0051 | own GPU | own GPU |
+| Seconds per case | 38 | 13 | 59 | 29 |
+
+- **The gain is tokens and time, not accuracy.** 36 of 39 and 12 of 13 are the same result on this many cases, and technique F1 is slightly lower than the loop's. On the 21 dev cases, where the prompts were tuned, the verdict went from 0.86 to 0.95 with `gpt-5-mini`. With the 7B it stayed at 0.86, and its misses there cost more (0.24 to 0.38).
+- **A three-line rule gets 13 of 13 here**, and 19 of 21 on dev: two events or fewer is "not enough evidence", LSASS opened without a memory read is benign, anything else is malicious. It writes no case file, but it shows that the verdict alone is an easy target on this data.
+- **The held-out cases were scored three times** while this version was built, so they are no longer fresh. The one case missed every time has a disputed answer key.
+
+Every version, the dev table and the limits are in [`EXP-008`](docs/experiments/EXP-008-one-call-read.md); every scored case is in [`2026-12-26-one-call-read.json`](docs/experiments/2026-12-26-one-call-read.json).
+
+### Earlier results, on the first version of the cases
+
 Three sets of numbers, measured in different places. Tables 1 and 2 are not comparable with each other; table 3 reruns table 2's held-out cases.
 
-All three were measured before the December changes: decoded PowerShell as evidence, the registry-bookkeeping filter, the summary that follows the verdict, and the rewritten actions (see [Verdict and safety](#verdict-and-safety)). They have not been re-run since. The decoded-payload rule is known to flip two "not enough evidence" twins to malicious against their answer key, so expect verdict accuracy to move on a re-run.
+All three describe the tool loop before the December changes, on case files of which 16 have since been replaced (see [the rebuilt cases](docs/experiments/EXP-008-one-call-read.md#the-cases-changed-too)). They are kept as the record of how the system was built and cannot be compared with the table above.
 
 **1. The recorded test, 13 held-out cases, cloud T4 GPU.** This is how the system got to its baseline.
 
@@ -134,6 +163,7 @@ flowchart TD
 |---|---|---|
 | Plan | Sketch hypotheses and first questions | Yes |
 | Investigate | A tool loop. Eight tools: open the alert, walk the process tree, search events, read the Sigma rule, look up a technique, decode PowerShell | Yes |
+| or: read once | With `ALERT2ATTACK_READ_WINDOW=1`, code opens the alert, its rule and every event through the same tools, and Plan and Investigate are skipped. A window too large for one page still goes to the loop | No |
 | Evidence ledger | Every successful fetch stamps its ids. If an id is not in the ledger, it does not exist for this case | No |
 | Ground | Search ATT&CK using the alert and the events already fetched, then look up the top five hits so they enter the ledger | No |
 | Write | Fill the case-file schema from the ledger digest and tool summaries | Yes |
@@ -171,8 +201,10 @@ Each row is a choice, the reason for it, and the evidence. Where a choice was no
 
 | Decision | Why | What it bought |
 |---|---|---|
-| Tools only, no raw log in the prompt | A model handed the whole window cites events that are not there | Against a single prompt on the 13-case test: citation validity 0.98 to 1.00, key-process recall 0.42 to 0.46 on the first version and 0.85 with the graph rules |
-| An evidence ledger as the only source of ids | Makes "did the agent actually see this?" a lookup | Citations valid after verification are 1.00 on every agent row in all three tables |
+| Every event reaches the model through a tool | A model handed a raw log cites events that are not there | Against a single prompt on the 13-case test: citation validity 0.98 to 1.00, key-process recall 0.42 to 0.46 on the first version and 0.85 with the graph rules |
+| Read the whole case in one call | The loop sent its whole history again on every turn, and each tool result was cut to about five events. A case is at most 48 events, so one line per event fits in a page | Held-out, `gpt-5-mini`: 20,927 to 5,589 input tokens, $0.0155 to $0.0051 and 38 to 13 seconds per alert. The events still go through the same tools, so every id is in the ledger |
+| A second look only when the first answer is unsure | One read alone scored 0.85 on held-out cases, below the loop. Its misses were answers it had marked as unsure | 0.89 to 0.95 on dev and 0.85 to 0.92 on held-out cases, for half an extra call per alert |
+| An evidence ledger as the only source of ids | Makes "did the agent actually see this?" a lookup | Citations valid after verification are 1.00 on every agent row in every table |
 | A deterministic verifier with repair, then strip | A fabricated citation must not ship clean, and a model cannot be the judge of its own citations | With the local 7B, 12 to 17% of citations were invalid before verification on the held-out grounding runs (0.84 to 0.88 valid); after it, none. `gpt-5-mini` started at 1.00 |
 | Degraded is a visible state | An analyst should know when claims were removed | The console shows how many claims were stripped and after how many repair turns |
 
@@ -181,7 +213,7 @@ Each row is a choice, the reason for it, and the evidence. Where a choice was no
 | Decision | Why | What it bought |
 |---|---|---|
 | Fix the workflow before training the model | The first agent cited real evidence and still never said "malicious". That is a write-step failure, and training cannot fix a rule that runs after the model writes | Six deterministic graph rules took verdict accuracy from 0.00 to 0.54 and action safety from 0.92 to 1.00 with the same untuned model |
-| A verdict floor | If the case file already cites a high-severity tactic, "not enough evidence" is the wrong label | Part of the 0.00 to 0.54 move; it only fires on techniques the agent named, which is why grounding mattered later |
+| A verdict floor | If the case file already cites a high-severity tactic, "not enough evidence" is the wrong label | Part of the 0.00 to 0.54 move; it only fires on techniques the agent named, which is why grounding mattered later. Off when the whole case is read in one call: it was written for a model that had seen a tenth of the case |
 | A thin-window ceiling | A sliver of telemetry around the trigger is not a full attack | The truncated "not enough evidence" twins are all correct in every recorded run |
 | An LSASS false-positive ceiling | LSASS access without signs of a dump is usually a backup or security product | Action safety 1.00: no benign host gets an isolate recommendation. It costs one real case (see [What is not solved](#what-is-not-solved)) |
 | Decode encoded PowerShell in the tools, not in the model | A 5,000-character `-enc` blob did not survive the tool-output limit, so the model pasted a truncated copy and reported "padding errors" on a textbook Empire stager | Every event with `-enc` arrives decoded, with named indicators, citable as `dec-ev-NNNN`. Logging tampering, an AMSI bypass or C2 settings in the decoded script make the case malicious, and that rule runs after the ceilings. Not re-measured: it overrides the gold "not enough evidence" on the two Empire launcher twins, whose one event is the full stager |
@@ -214,7 +246,7 @@ Each row is a choice, the reason for it, and the evidence. Where a choice was no
 
 | Decision | Why | What it bought |
 |---|---|---|
-| Real captures, split into dev and test, never tuned on test | 33 scenarios from OTRF: 20 dev, 13 test, including benign lookalikes and truncated twins | The grounding step was built and checked on dev, then run once on test, unchanged |
+| Real captures, split into dev and test, never tuned on test | 34 scenarios from OTRF: 21 dev, 13 test, including benign lookalikes and truncated twins. The case files were rebuilt in December 2026 because 16 alerts were ones their own rule could not raise | The grounding step was built and checked on dev, then run once on test, unchanged |
 | A frozen metric module | Changing the ruler mid-project makes every earlier number unreadable | Every row in every experiment uses the same five numbers |
 | Paired before/after on one machine | Hardware, context size and quantisation all move the numbers | The grounding table compares like with like; it is not added to the T4 table |
 | A no-tools baseline and a larger-model ceiling | To know whether a number is good | Shows the 0.54 ceiling was the workflow, since the larger model hit it too |
@@ -224,7 +256,7 @@ Each row is a choice, the reason for it, and the evidence. Where a choice was no
 | Decision | Why | What it bought |
 |---|---|---|
 | A console where every citation opens the record behind it | The claim "it cites its evidence" should be checkable by a reader in one click | Verdict first, then actions, timeline, techniques and scope, each with its citations |
-| A live stream of the run | A local 7B takes one to three minutes; waiting has to be legible | Server-sent events for each phase, tool call and rule |
+| A live stream of the run | A local 7B took one to three minutes with the tool loop; waiting has to be legible | Server-sent events for each phase, tool call and rule |
 | A `replay` responder | A reviewer without a GPU can still drive the real tools, ledger and verifier | The console works with no model; replay is never used in evaluation |
 | Refuse a double-encoded recording | The stored demo runs had been saved through a cp1252 round trip, so the console showed a non-breaking hyphen as three garbled characters | The file was repaired at the source, and the API refuses to start on a recording that is double-encoded. A test checks that every non-ASCII character in the recording reaches the browser intact |
 | A daily cap on live-model runs | A public demo spends real tokens on each run | Past the cap a run uses replay and the job records that it did |
@@ -274,7 +306,7 @@ On dev, six cases flipped to correct and none the other way; one already-wrong c
 
 - One run per arm. A local model is not deterministic across runs, so treat a single case flipping as weak evidence and the overall direction as the finding.
 - 28 of the 33 scenarios. The benchmark machine's antivirus removes five scenario files because they contain recorded attack command lines. Three of those are test cases, including the one the LSASS ceiling is known to get wrong.
-- The technique search runs over the 30 techniques bundled with the agent. With so few to choose from, the right one is easy to find. On the full 697-technique catalog the top-five hit rate is 71%, so the step should help less there.
+- The technique search ran over the 30 techniques bundled with the agent then (33 now). With so few to choose from, the right one is easy to find. On the full 697-technique catalog the top-five hit rate is 71%, so the step should help less there.
 - The numbers are not comparable with the recorded T4 table: different hardware, different subset.
 
 The four run reports are in [`docs/experiments/`](docs/experiments/) (`2026-11-13-grounding-*.json`).
@@ -292,13 +324,14 @@ Each experiment is one hypothesis, one method, a measured result and a decision.
 | EXP-005 | How much of that was the graph alone? | Accuracy and safety are the graph. The adapter is the cost cut and the extra process recall |
 | EXP-006 | Do evidence-grounded technique candidates fix the under-called attacks? | Dev 0.39 to 0.72 and held-out test 0.50 to 0.90, safety unchanged, on a 28-scenario subset |
 | EXP-007 | On the same 10 held-out cases, does the demo's hosted `gpt-5-mini` beat the local 7B? | Same verdict accuracy (0.90) and cost; better key-process recall (1.00 vs 0.75) and acceptable actions (0.90 vs 0.40), with more tool calls |
+| EXP-008 | Can one read of the whole case replace the tool loop, for a fraction of the tokens? | Yes: about a quarter of the input tokens and a third of the time, at the same held-out accuracy (0.92). The cases were rebuilt first, so earlier rows are not comparable. [Report](docs/experiments/EXP-008-one-call-read.md) |
 
 ## What is not solved
 
-- **Recent rules are not re-measured.** `otrf_empire_mimikatz_logonpasswords` is a real credential dump that the LSASS ceiling capped to "likely benign" in the recorded eval runs. With its PowerShell stager now decoded, the live `gpt-5-mini` demo run calls it malicious, but no eval has been run since, and the laptop benchmark could not include that case. The same rule calls the two Empire launcher "not enough evidence" twins malicious, against their answer key.
-- **One case cannot reach its answer.** The ntdsutil scenario's window holds an Explorer-started `cmd.exe` and its console host, and no `ntdsutil` process. The agent calls it suspicious; the answer key says malicious. Fixing it means widening the window or changing the key.
-- **Technique naming is still weak.** F1 of 0.45 means the agent still names wrong or missing techniques on most cases.
-- **Small samples.** 13 recorded test cases, 10 in the grounding pair. Enough to see a workflow failure, not enough for a confidence interval worth quoting.
+- **The verdict is easy to guess on this data.** A three-line rule scores as well as the agent on the verdict (see [Results](#results)). The cases are attack recordings plus benign LSASS access; the benchmark needs many more real false alarms before verdict accuracy means much.
+- **Two answer keys the agent disagrees with.** The Empire launcher "not enough evidence" twins hold a complete stager in clear text. The agent calls them malicious, and they count as misses.
+- **The held-out cases are used up.** They were scored three times in December 2026. The next change to the agent needs new ones.
+- **Small samples.** 13 held-out cases. Enough to see a workflow failure, not enough for a confidence interval worth quoting.
 - **Single host, single alert.** No hunting across hosts, no alert ingestion from a real EDR, no multi-tenancy.
 - **The human loop is built, not measured.** No study of whether guided re-runs reach better verdicts, or of how analysts use sign-off. One operator account, no roles. The public demo keeps decisions in memory, and any visitor can click them.
 - **A prototype, not a product.** It is measured and it runs, and it is not hardened for a SOC.
@@ -322,6 +355,8 @@ uv run alert2attack investigate otrf_empire_launcher_vbs --model ollama
 ```
 
 With the hosted model, set `OPENAI_API_KEY` (or `EXPLABS_API_KEY`) and `ALERT2ATTACK_TEACHER_MODEL`, plus `ALERT2ATTACK_TEACHER_BASE_URL` for Azure OpenAI, then pass `--model teacher`.
+
+The first results table uses `ALERT2ATTACK_READ_WINDOW=1` and `ALERT2ATTACK_GROUND_TECHNIQUES=1`. Both are off by default, so the earlier tables still describe the default graph.
 
 Evaluate. Reports land in the gitignored `reports/`. The metric module is frozen: do not change `metrics.py`.
 
@@ -358,9 +393,9 @@ The full CLI is in [`docs/RUN.md`](docs/RUN.md) and the training extras (`uv syn
 
 What it does:
 
-- An alert queue over the 33 scenarios, filterable by split, severity, and free text.
+- An alert queue over the 34 scenarios, filterable by split, severity, and free text.
 - A case view with the alert, its boxed telemetry window, and the case file once an investigation has run.
-- A process graph and an event timeline for every case, before any run. Both are read from the recorded events, not from what the agent wrote. A link is drawn only when an event names both of its ends, and clicking it opens that event. What the window does not record, such as a missing parent or PID, is said in words. `web/e2e/processGraph.spec.ts` checks every link in all 33 cases against the raw events.
+- A process graph and an event timeline for every case, before any run. Both are read from the recorded events, not from what the agent wrote. A link is drawn only when an event names both of its ends, and clicking it opens that event. What the window does not record, such as a missing parent or PID, is said in words. `web/e2e/processGraph.spec.ts` checks every link in all 34 cases against the raw events.
 - A live trace while an investigation runs: the graph phase, each tool and model call as it happens, the evidence ledger filling up, and the graph levers. A lever that looked at the case and declined to act still shows up, because on a benign LSASS alert that is the interesting part.
 - Citations you can open. Click `ev-0042` in a claim and the console shows the telemetry event the agent fetched. Rule and ATT&CK citations open the rule or technique. A citation the run never fetched returns a 404 and is shown as unverifiable, since the verifier should already have stripped that claim.
 - A search page over ATT&CK techniques. Each hit shows which channel ranked it and where. See [Search](#search).
@@ -396,6 +431,7 @@ The `Dockerfile` builds one image that serves the API and the built console from
 | `ALERT2ATTACK_WEB_DIST` | Folder holding the built console. Set in the image; unset, the API serves no pages. |
 | `ALERT2ATTACK_TEACHER_BASE_URL`, `ALERT2ATTACK_TEACHER_MODEL`, `OPENAI_API_KEY` | The live model: any OpenAI-compatible endpoint, for example an Azure OpenAI deployment's `/openai/v1`. |
 | `ALERT2ATTACK_DAILY_LIVE_RUNS` | Cap on live-model runs per UTC day. Past it, runs use `replay` and the job records that. Unset means no cap. |
+| `ALERT2ATTACK_READ_WINDOW`, `ALERT2ATTACK_GROUND_TECHNIQUES` | Set both to `1` for the version in the first results table. Unset, a live run uses the slower tool loop. |
 | `ALERT2ATTACK_RECORDED_RUNS` | A JSON file of finished runs to load at startup with their original ids and dates. The image points it at `datasets/demo/recorded_runs.json`: four live `gpt-5-mini` demo samples on test cases, not part of any evaluation, re-recorded on the current code in December 2026. All four verdicts match the answer key, including the Mimikatz credential dump, now malicious on its decoded stager. |
 
 The cap is counted from the job store, so it resets if the store does. With the default in-memory store that means on every restart; set `ALERT2ATTACK_JOBS_DB` on a persistent volume if the cap has to hold across restarts.
@@ -408,7 +444,7 @@ The live demo runs this image on Azure Container Apps with one replica kept warm
 
 On the dev split (17 scorable scenarios, 697 techniques) all three methods put a right technique in the top five for 12 of 17, against 0.012 for a random ranking. They cannot be told apart on the pre-registered headline: the paired differences from BM25 in recall@5 and MRR all have intervals containing zero. Dense and hybrid each win two scenarios and lose two, and none of the four that BM25 missed entirely is rescued. Nothing has measured whether the agent tool helps an investigation. [`docs/RETRIEVAL_EVAL.md`](docs/RETRIEVAL_EVAL.md) has the setup, the failures, and three problems in the data found along the way. One is that technique ids sit in the raw telemetry of 5 of the 20 dev scenarios.
 
-The API's search box works on a bare checkout. Without the full ATT&CK catalog at `datasets/raw/attack_catalog.json` it falls back to the 30 techniques vendored with the agent and says so in every response. Dense search is opt in, because it downloads the embedding model (about 64 MB, into the gitignored `datasets/raw/embedder_cache`) on first use:
+The API's search box works on a bare checkout. Without the full ATT&CK catalog at `datasets/raw/attack_catalog.json` it falls back to the 33 techniques vendored with the agent and says so in every response. Dense search is opt in, because it downloads the embedding model (about 64 MB, into the gitignored `datasets/raw/embedder_cache`) on first use:
 
 ```bash
 uv sync --group retrieval
@@ -430,7 +466,7 @@ Qdrant runs in memory or embedded on disk by default. `ALERT2ATTACK_QDRANT` acce
 | Optional QLoRA extras | [`docs/TRAIN.md`](docs/TRAIN.md) |
 | Teacher-dev distill data card (DR-012 locked) | [`docs/experiments/DATA_CARD-teacher-dev-v0.md`](docs/experiments/DATA_CARD-teacher-dev-v0.md) |
 | Design spec | [`docs/design/2026-09-09-edr-investigation-agent-design.md`](docs/design/2026-09-09-edr-investigation-agent-design.md) |
-| The 33 OTRF scenarios | [`datasets/scenarios/`](datasets/scenarios/), [`datasets/catalog.yaml`](datasets/catalog.yaml), [`datasets/AUTHORING.md`](datasets/AUTHORING.md) |
+| The 34 OTRF scenarios | [`datasets/scenarios/`](datasets/scenarios/), [`datasets/catalog.yaml`](datasets/catalog.yaml), [`datasets/AUTHORING.md`](datasets/AUTHORING.md) |
 
 ### Code layout
 

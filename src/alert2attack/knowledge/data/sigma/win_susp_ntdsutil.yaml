@@ -1,0 +1,20 @@
+title: Suspicious Use Of Ntdsutil
+slug: win_susp_ntdsutil
+status: experimental
+description: >
+  Detects ntdsutil.exe, the Active Directory maintenance tool. Its install-from-media option writes a copy of the
+  domain's credential database, and domain controller administrators use it for the same purpose.
+references:
+  - https://github.com/SigmaHQ/sigma
+  - https://attack.mitre.org/techniques/T1003/003/
+tags:
+  - attack.credential_access
+  - attack.t1003.003
+level: high
+falsepositives:
+  - Domain controller maintenance and install-from-media backups
+detection:
+  selection:
+    Image|endswith:
+      - '\ntdsutil.exe'
+  condition: selection

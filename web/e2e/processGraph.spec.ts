@@ -8,7 +8,7 @@ const event = (over: Partial<TelemetryEvent>): TelemetryEvent =>
 // Every case that ships with the console, checked against the raw events the API returns.
 test("every link in every case is backed by events that name both ends", async ({ request }) => {
   const cases = (await (await request.get("/scenarios")).json()) as ScenarioSummary[];
-  expect(cases).toHaveLength(33);
+  expect(cases).toHaveLength(34);
 
   for (const { scenario_id } of cases) {
     const detail = (await (await request.get(`/scenarios/${scenario_id}`)).json()) as ScenarioDetail;

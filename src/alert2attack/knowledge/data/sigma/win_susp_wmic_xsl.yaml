@@ -1,0 +1,25 @@
+title: WMIC Loading An XSL Stylesheet
+slug: win_susp_wmic_xsl
+status: experimental
+description: >
+  Detects wmic.exe started with a /format option that points to a file or an address. Built-in formats are names
+  such as csv or list; a stylesheet can hold script.
+references:
+  - https://github.com/SigmaHQ/sigma
+  - https://attack.mitre.org/techniques/T1220/
+tags:
+  - attack.defense_evasion
+  - attack.t1220
+level: medium
+falsepositives:
+  - Inventory scripts using their own stylesheet
+detection:
+  selection:
+    Image|endswith:
+      - '\wmic.exe'
+    CommandLine|contains:
+      - '/format:"http'
+      - '/format:http'
+      - '/format:\\'
+      - '.xsl'
+  condition: selection

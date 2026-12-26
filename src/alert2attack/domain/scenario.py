@@ -1,5 +1,6 @@
 import json
 import warnings
+import zipfile
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +23,15 @@ def _read_utf8(path: Path) -> str:
     except OSError:
         # Some Windows/AV stacks reject text-mode open (Errno 22) but allow binary read.
         return path.read_bytes().decode("utf-8")
+
+
+def _read_events(path: Path) -> str:
+    """The event log, or its archive. A few logs hold real encoded attack commands that Windows Defender deletes
+    on sight, so they ship the way malware samples are shared: zipped, with the password "infected"."""
+    if (path / "events.zip").exists():
+        with zipfile.ZipFile(path / "events.zip") as archive:
+            return archive.read("events.jsonl", pwd=b"infected").decode("utf-8")
+    return _read_utf8(path / "events.jsonl")
 
 
 class Window(BaseModel):
@@ -100,7 +110,7 @@ class Scenario(BaseModel):
 def read_manifest(path: Path) -> dict[str, Any]:
     """Parse ``manifest.yaml`` without touching ``events.jsonl``.
 
-    The console renders a queue of all 33 scenarios and needs only alert metadata,
+    The console renders a queue of all 34 scenarios and needs only alert metadata,
     so it must not pay to parse and validate every event in every scenario.
     """
     manifest = yaml.safe_load(_read_utf8(path / "manifest.yaml"))
@@ -113,7 +123,7 @@ def load_scenario(path: Path) -> Scenario:
     manifest = read_manifest(path)
     raw_events = [
         json.loads(line)
-        for line in _read_utf8(path / "events.jsonl").splitlines()
+        for line in _read_events(path).splitlines()
         if line.strip()
     ]
     events = sorted((Event.model_validate(r) for r in raw_events), key=lambda e: e.ts)

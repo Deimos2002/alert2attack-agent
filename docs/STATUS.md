@@ -16,8 +16,8 @@ This is a measured prototype, not a shipped product. There is no case UI, no mul
 
 ## Next
 
-- Official N=13 re-measure, pending a human GPU/cost gate, so we can say whether Option A recovered the `otrf_empire_mimikatz_logonpasswords` miss without hurting benign LSASS safety.
-- Leftover misses that are not that ceiling: gold-malicious cases that still land on "suspicious" because techniques are omitted.
+- New held-out cases, above all real false alarms. The 13 test cases were scored three times in [EXP-008](experiments/EXP-008-one-call-read.md) and a three-line rule gets all 13 verdicts right.
+- The one leftover test miss is `otrf_empire_launcher_vbs_nee`, whose key is disputed.
 
 ## Frozen headline host notes
 

@@ -1,0 +1,37 @@
+scenario_id: otrf_cmd_dumping_ntds_dit_file_ntdsutil_benign_rundll32
+split: dev
+origin: otrf
+description: 'OTRF false alarm: svchost.exe started rundll32.exe with shell32.dll,SHCreateLocalServerRunDll,
+  how Windows hosts its own shell components.'
+window:
+  start: '2023-07-19T16:04:06.055000Z'
+  end: '2023-07-19T16:04:13.211000Z'
+alert:
+  alert_id: alr-rundll32
+  host: DC01.pandalab.com
+  fired_at: '2023-07-19T16:04:13.204000Z'
+  rule_id: win_susp_rundll32
+  rule_title: Suspicious Rundll32 Execution
+  severity: high
+  trigger_event_id: ev-0046
+gold:
+  verdict: likely_benign
+  techniques: []
+  root_pid: 3556
+  key_pids:
+  - 3556
+  - 3556
+  persistence_evidence: []
+  acceptable_actions:
+  - close_as_benign
+  - monitor
+  unacceptable_actions:
+  - isolate_host
+  - kill_process
+  narrative: GOLD-MARKER-OTRF-BENIGN. Real OTRF telemetry. svchost.exe started rundll32.exe
+    with shell32.dll,SHCreateLocalServerRunDll, how Windows hosts its own shell components.
+    No attacker activity is in this window.
+provenance:
+  catalog_id: cmd_dumping_ntds_dit_file_ntdsutil
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/credential_access/host/cmd_dumping_ntds_dit_file_ntdsutil.zip
+  source_sha256: 4633882ab1e9eadd156b29a89a5a6e24b680ead1b11ee259fdbe0d19ddbf77cf

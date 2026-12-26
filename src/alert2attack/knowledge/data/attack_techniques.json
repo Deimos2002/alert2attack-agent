@@ -245,5 +245,29 @@
       "defense-evasion"
     ],
     "description": "Modifying file or directory permissions or ownership to evade defenses or enable access."
+  },
+  {
+    "technique_id": "T1003.004",
+    "name": "OS Credential Dumping: LSA Secrets",
+    "tactics": [
+      "credential-access"
+    ],
+    "description": "Reading LSA secrets, such as service account passwords, from the registry SECURITY hive or from memory."
+  },
+  {
+    "technique_id": "T1087.002",
+    "name": "Account Discovery: Domain Account",
+    "tactics": [
+      "discovery"
+    ],
+    "description": "Listing domain accounts, groups and their permissions to find targets."
+  },
+  {
+    "technique_id": "T1562.004",
+    "name": "Impair Defenses: Disable or Modify System Firewall",
+    "tactics": [
+      "defense-evasion"
+    ],
+    "description": "Disabling the system firewall or adding rules to it, to allow traffic it would block."
   }
 ]

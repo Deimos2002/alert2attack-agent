@@ -156,8 +156,8 @@ def test_b0_hydrates_pids_from_inline_dump_events_only(downloader_scenario: Scen
     assert result.case_file.scope.root_process is not None  # model-supplied; hydrate must not drop it
 
 
-def test_agent_write_hydrates_trigger_pid_before_verify(downloader_scenario: Scenario) -> None:
-    """Empty model involved_pids still pick up the alert trigger pid (get_alert is always called)."""
+def test_pids_the_code_adds_never_cost_a_repair(downloader_scenario: Scenario) -> None:
+    """The verifier judges what the model wrote; the grounded pids (a parent with no process_create) come after."""
     write = _write_json(involved_pids=[])
     chat = ScriptedChat(
         [
@@ -175,8 +175,33 @@ def test_agent_write_hydrates_trigger_pid_before_verify(downloader_scenario: Sce
     assert trigger.event_id == downloader_scenario.alert.trigger_event_id
     assert 5288 in result.case_file.scope.involved_pids
     assert 99999 not in result.case_file.scope.involved_pids
-    assert result.pre_repair_case_file is not None
-    assert 5288 in result.pre_repair_case_file.scope.involved_pids
+    assert result.verification is not None
+    assert (result.verification.status, result.verification.repairs_used) == ("passed", 0)
+    assert result.case_file.open_questions == []
+
+
+def test_a_parent_the_model_names_from_the_evidence_costs_no_repair(downloader_scenario: Scenario) -> None:
+    """4120 is the trigger's parent: seen in the alert, with no process_create fetched. The code adds it anyway."""
+    chat = ScriptedChat([ChatResponse(content=c) for c in ("plan", "ready", _write_json(involved_pids=[5288, 4120]))])
+    result = Investigator(llm=chat, budget=Budget(max_tool_calls=4, max_llm_calls=10)).run_scenario(
+        downloader_scenario
+    )
+    assert result.verification is not None
+    assert (result.verification.status, result.verification.repairs_used) == ("passed", 0)
+    assert {5288, 4120} <= set(result.case_file.scope.involved_pids)
+
+
+def test_a_pid_the_model_invents_is_still_repaired_then_stripped(downloader_scenario: Scenario) -> None:
+    write = _write_json(involved_pids=[5288, 99999])
+    chat = ScriptedChat([ChatResponse(content=c) for c in ("plan", "ready", write, write, write)])
+    result = Investigator(llm=chat, budget=Budget(max_tool_calls=4, max_llm_calls=10)).run_scenario(
+        downloader_scenario
+    )
+    assert result.verification is not None
+    assert (result.verification.status, result.verification.repairs_used) == ("degraded", 2)
+    assert result.verification.stripped_claims == 1
+    assert 5288 in result.case_file.scope.involved_pids
+    assert 99999 not in result.case_file.scope.involved_pids
 
 
 def test_agent_hydrates_lsass_trigger_pid_when_model_omits_root_and_pids() -> None:

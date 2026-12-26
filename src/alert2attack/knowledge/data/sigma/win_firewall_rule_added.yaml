@@ -1,0 +1,23 @@
+title: Firewall Rule Added With Netsh
+slug: win_firewall_rule_added
+status: experimental
+description: >
+  Detects netsh.exe adding a rule to the Windows firewall. Many installers open the port of their service.
+references:
+  - https://github.com/SigmaHQ/sigma
+  - https://attack.mitre.org/techniques/T1562/004/
+tags:
+  - attack.defense_evasion
+  - attack.t1562.004
+level: medium
+falsepositives:
+  - Installers opening a port for their own service
+detection:
+  selection:
+    Image|endswith:
+      - '\netsh.exe'
+    CommandLine|contains|all:
+      - 'advfirewall'
+      - 'add'
+      - 'rule'
+  condition: selection

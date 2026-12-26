@@ -1,0 +1,24 @@
+title: Audit Policy Changed With Auditpol
+slug: win_susp_auditpol
+status: experimental
+description: >
+  Detects auditpol.exe changing the system audit policy. Administrators use it to turn auditing on as well as off.
+references:
+  - https://github.com/SigmaHQ/sigma
+  - https://attack.mitre.org/techniques/T1562/002/
+tags:
+  - attack.defense_evasion
+  - attack.t1562.002
+level: medium
+falsepositives:
+  - Administrators or baselines setting the audit policy
+detection:
+  selection:
+    Image|endswith:
+      - '\auditpol.exe'
+    CommandLine|contains:
+      - '/set'
+      - '/clear'
+      - '/remove'
+      - '/restore'
+  condition: selection

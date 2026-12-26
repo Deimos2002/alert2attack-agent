@@ -9,8 +9,8 @@ alert:
   alert_id: alr-h_script
   host: WORKSTATION5
   fired_at: '2020-10-23T06:36:43.542000Z'
-  rule_id: win_powershell_encoded_command
-  rule_title: Suspicious Encoded PowerShell Command Line
+  rule_id: win_susp_bitsadmin_transfer
+  rule_title: File Transfer With Bitsadmin
   severity: high
   trigger_event_id: ev-0006
 gold:

@@ -1,5 +1,8 @@
 # Retrieval evaluation
 
+> Measured in November 2026 on the first version of the dev cases (commit `c1d3fa0` and earlier). Eleven of the 20 were
+> rebuilt or dropped on 26 December ([why](../datasets/AUTHORING.md#alerts)), and this benchmark has not been re-run since.
+
 This measures search. It asks how high each method ranks the ATT&CK technique the answer key names, given text an analyst could search with. No language model runs, so it says nothing about verdict accuracy or about whether an agent investigates better with search.
 
 Three methods were compared: BM25 (lexical), dense vectors in Qdrant from `bge-small-en-v1.5` (384 dimensions, through `fastembed` on CPU), and the two fused by reciprocal rank. On the headline query the three cannot be told apart.

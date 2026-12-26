@@ -68,7 +68,7 @@ def test_one_test_case_among_dev_cases_still_refuses() -> None:
 
 def test_load_dev_cases_returns_only_dev() -> None:
     cases = load_dev_cases()
-    assert len(cases) == 20
+    assert len(cases) == 21
     assert {c.split for c in cases} == {"dev"}
 
 
@@ -93,7 +93,7 @@ def test_load_dev_cases_never_parses_a_test_scenario(monkeypatch: pytest.MonkeyP
 
 
 def test_the_vendored_corpus_is_refused_as_a_benchmark(tmp_path: Path) -> None:
-    """Its 30 techniques were chosen around the answer key."""
+    """Its 33 techniques were chosen around the answer key."""
     retriever = Retriever(build_corpus(catalog=tmp_path / "none.json"))
     with pytest.raises(ValueError, match="chosen around the answer key"):
         evaluate([_case("x", ["T1003.001"], "lsass")], retriever)
@@ -163,17 +163,17 @@ def test_scrub_collapses_the_gap_it_leaves() -> None:
     assert scrub_technique_ids("a T1059 b") == "a b"
 
 
-def test_five_dev_scenarios_carry_the_answer_in_their_telemetry() -> None:
+def test_six_dev_scenarios_carry_the_answer_in_their_telemetry() -> None:
     """A finding about the dataset, pinned so it cannot quietly change.
 
-    OTRF's Atomic Red Team captures put technique ids in URLs and paths. In five
-    of the twenty dev scenarios the id in the raw telemetry is a gold technique,
+    OTRF's Atomic Red Team captures put technique ids in URLs and paths. In six
+    of the 21 dev scenarios the id in the raw telemetry is a gold technique,
     which means anything reading those command lines can read the answer. The
     queries scrub it; the count is reported.
     """
     cases = load_dev_cases()
     leaky = {c.scenario_id: c for c in cases if c.scrubbed_ids}
-    assert len(leaky) == 5
+    assert len(leaky) == 6
     for case in leaky.values():
         assert set(case.scrubbed_ids) & {g.upper() for g in case.gold}, case.scenario_id
 
@@ -275,7 +275,7 @@ def test_the_vendored_30_flatters_every_method_by_about_twenty_times() -> None:
     twenty times better than it should.
     """
     counts = [len(c.gold) for c in load_dev_cases() if c.gold]
-    assert len(counts) == 17
+    assert len(counts) == 16
     assert sorted(set(counts)) == [1, 2], "each scenario has one or two gold techniques"
 
     small = random_reference(30, counts)["hit@5"]

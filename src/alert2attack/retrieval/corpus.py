@@ -7,7 +7,7 @@ Two sources, kept apart by ``kind``:
 
 The catalog is not committed. ATT&CK is large and versioned, so it lives in the
 gitignored ``datasets/raw/`` and is pinned by the revision file that sits next
-to it. Without it the corpus falls back to the 30 techniques vendored with the
+to it. Without it the corpus falls back to the 33 techniques vendored with the
 agent. That is enough to run the search box but is **not a valid benchmark
 corpus**. Those 30 were chosen around the answer key: 16 of them are dev gold
 ids, so the candidate set has already been narrowed towards the right answers.

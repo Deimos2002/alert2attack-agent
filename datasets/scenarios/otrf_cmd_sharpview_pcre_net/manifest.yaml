@@ -3,16 +3,16 @@ split: test
 origin: otrf
 description: OTRF-derived boxed case for otrf_cmd_sharpview_pcre_net
 window:
-  start: '2020-10-30T00:23:20.057000Z'
-  end: '2020-10-30T00:23:21.419000Z'
+  start: '2020-10-30T00:23:20.529000Z'
+  end: '2020-10-30T00:23:21.636000Z'
 alert:
   alert_id: alr-pcre_net
   host: WORKSTATION5.theshire.local
   fired_at: '2020-10-30T00:23:20.533000Z'
-  rule_id: win_powershell_encoded_command
-  rule_title: Suspicious Encoded PowerShell Command Line
+  rule_id: win_susp_ad_recon_tool
+  rule_title: Active Directory Enumeration Tool
   severity: high
-  trigger_event_id: ev-0013
+  trigger_event_id: ev-0009
 gold:
   verdict: malicious
   techniques:

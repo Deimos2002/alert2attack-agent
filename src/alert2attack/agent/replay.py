@@ -66,10 +66,7 @@ def _prompt_text(messages: Sequence[ChatMessage]) -> str:
 
 def _case_file(evidence_ids: list[str]) -> dict[str, Any]:
     cited = evidence_ids[0]
-    # Cite every id the ledger showed us, not just the first. The graph
-    # hydrates scope.involved_pids from the store, and the verifier then
-    # requires each of those pids' process_create events to be cited — citing
-    # one id leaves the rest unsupported and the case file ships degraded.
+    # Cite every id the ledger showed us, not just the first, so the viewer can follow each one.
     timeline = [
         {
             "ts": "1970-01-01T00:00:00Z",
@@ -112,8 +109,11 @@ class ReplayChat:
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
+        json_object: bool = False,
     ) -> ChatResponse:
         self._turn += 1
+        if json_object:  # asked to write: the single-call read has no plan or tool turns before this
+            self._turn = max(self._turn, 5)
         if self._delay:
             sleep(self._delay)
 

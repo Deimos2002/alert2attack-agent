@@ -1,0 +1,20 @@
+title: InstallUtil Execution
+slug: win_susp_installutil
+status: experimental
+description: >
+  Detects InstallUtil.exe, the .NET service installer. It runs code from the assembly it is given, which installers
+  rely on.
+references:
+  - https://github.com/SigmaHQ/sigma
+  - https://attack.mitre.org/techniques/T1218/004/
+tags:
+  - attack.defense_evasion
+  - attack.t1218.004
+level: medium
+falsepositives:
+  - Installation of .NET services
+detection:
+  selection:
+    Image|endswith:
+      - '\InstallUtil.exe'
+  condition: selection

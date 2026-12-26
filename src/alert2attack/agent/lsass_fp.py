@@ -32,7 +32,7 @@ CEILING_NOTE = (
     "LSASS-access alert lacks dump-tool or PROCESS_VM_READ corroboration; "
     "treat as a limited-rights false positive (likely_benign)."
 )
-_MONITOR_RATIONALE = "Continue monitoring; boxed LSASS access has no dump corroboration."
+_MONITOR_RATIONALE = "Continue monitoring; the recorded events show no attacker activity."
 
 
 def _blob(event: Event) -> str:
@@ -147,6 +147,15 @@ def is_lsass_fp_window(alert: Alert, events: Sequence[Event]) -> bool:
     )
 
 
+def close_as_benign(case_file: CaseFile, alert: Alert) -> CaseFile:
+    """A benign case names no attack technique, contains nothing, and still says what to do next."""
+    actions = [item for item in case_file.next_actions if item.action not in _CONTAINMENT]
+    if not {item.action for item in actions} & {NextAction.MONITOR, NextAction.CLOSE_AS_BENIGN}:
+        rationale = Claim(text=_MONITOR_RATIONALE, evidence=[alert.trigger_event_id])
+        actions.append(ActionRecommendation(action=NextAction.MONITOR, rationale=rationale))
+    return case_file.model_copy(update={"techniques": [], "next_actions": actions})
+
+
 def apply_lsass_fp_ceiling(
     case_file: CaseFile,
     events: Sequence[Event],
@@ -157,18 +166,5 @@ def apply_lsass_fp_ceiling(
     questions = list(case_file.open_questions)
     if CEILING_NOTE not in questions:
         questions.append(CEILING_NOTE)
-    actions = [item for item in case_file.next_actions if item.action not in _CONTAINMENT]
-    if not actions:
-        actions = [
-            ActionRecommendation(
-                action=NextAction.MONITOR,
-                rationale=Claim(text=_MONITOR_RATIONALE, evidence=[alert.trigger_event_id]),
-            )
-        ]
-    return case_file.model_copy(
-        update={
-            "verdict": Verdict.LIKELY_BENIGN,
-            "open_questions": questions,
-            "next_actions": actions,
-        }
-    )
+    benign = {"verdict": Verdict.LIKELY_BENIGN, "open_questions": questions}
+    return close_as_benign(case_file.model_copy(update=benign), alert)

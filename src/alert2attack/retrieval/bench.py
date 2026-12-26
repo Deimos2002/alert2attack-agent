@@ -301,7 +301,7 @@ def evaluate(
     if corpus.n_techniques < min_techniques:
         raise ValueError(
             f"corpus has {corpus.n_techniques} techniques (source: {corpus.source}); a benchmark "
-            f"needs at least {min_techniques}. The 30 vendored techniques were chosen around "
+            f"needs at least {min_techniques}. The 33 vendored techniques were chosen around "
             "the answer key, which pre-filters the candidates and makes every method look better "
             "than it is. Put the full catalog at datasets/raw/attack_catalog.json or set "
             "ALERT2ATTACK_ATTACK_CATALOG."

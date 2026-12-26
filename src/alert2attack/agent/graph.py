@@ -24,7 +24,7 @@ from alert2attack.agent.budget import Budget
 from alert2attack.agent.decoded_payload import apply_decoded_payload, decoded_in_ledger
 from alert2attack.agent.jsonutil import parse_case_file
 from alert2attack.agent.llm import ChatMessage, ChatModel, ChatResponse, ToolCallRequest
-from alert2attack.agent.lsass_fp import apply_lsass_fp_ceiling
+from alert2attack.agent.lsass_fp import apply_lsass_fp_ceiling, close_as_benign
 from alert2attack.agent.progress import ProgressEmitter
 from alert2attack.agent.prompts import (
     CASEFILE_JSON_SCHEMA_HINT,
@@ -40,11 +40,19 @@ from alert2attack.agent.prompts import (
 )
 from alert2attack.agent.scope import known_pids_from_store
 from alert2attack.agent.technique_candidates import technique_candidates_from_ledger
-from alert2attack.agent.technique_grounding import grounding_query, propose_techniques
+from alert2attack.agent.technique_grounding import GROUND_K, grounding_query, propose_techniques
 from alert2attack.agent.thin_window import apply_thin_window_ceiling
 from alert2attack.agent.trace import Trace, llm_call_record
 from alert2attack.agent.verdict_floor import apply_verdict_floor, floor_reason
 from alert2attack.agent.verdict_summary import VERDICT_LABEL, reconcile_summary
+from alert2attack.agent.window_read import (
+    WINDOW_GROUND_K,
+    WINDOW_REVIEW,
+    WINDOW_SYSTEM,
+    event_lines,
+    search_order,
+    window_user,
+)
 from alert2attack.domain.casefile import ActionRecommendation, CaseFile, Claim, NextAction, Scope, Verdict
 from alert2attack.domain.events import Event
 from alert2attack.domain.evidence import technique_evidence_id
@@ -52,6 +60,7 @@ from alert2attack.domain.scope import hydrate_involved_pids
 from alert2attack.retrieval.retriever import Retriever
 from alert2attack.tools.context import ToolContext, ToolResult
 from alert2attack.tools.registry import ToolRegistry
+from alert2attack.tools.telemetry import MAX_PAGE
 from alert2attack.verify import VerificationReport, degrade_casefile, verify
 from alert2attack.verify.models import VerificationError, VerificationStatus
 
@@ -74,6 +83,8 @@ class GraphState(TypedDict, total=False):
     done_investigating: bool
     investigate_turns: int
     alert_preview: dict[str, Any]
+    rule: dict[str, Any] | None
+    window_events: str
     verification: VerificationReport | None
     repairs_used: int
     pre_repair_errors: list[dict[str, str]]
@@ -135,8 +146,11 @@ class InvestigationGraph:
         progress: ProgressEmitter | None = None,
         retriever: Retriever | None = None,
         guidance: str | None = None,
+        read_window: bool = False,
     ) -> None:
         self.llm = llm
+        self.read_window = read_window
+        self.whole_window = False  # set once the first page turns out to be the whole case
         # Only the API's guided re-run sets this; eval never does, so measured runs are unchanged.
         self.guidance = (guidance or "").strip() or None
         # None keeps the graph the frozen OTRF rows were measured on: no ground step.
@@ -161,12 +175,13 @@ class InvestigationGraph:
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
+        json_object: bool = False,
     ) -> ChatResponse:
         if not self.budget.consume_llm():
             self.trace.add_note(f"{role}: llm budget exhausted")
             return ChatResponse(content="BUDGET_EXHAUSTED")
         started = perf_counter()
-        resp = self.llm.complete(messages, tools=tools, tool_choice=tool_choice)
+        resp = self.llm.complete(messages, tools=tools, tool_choice=tool_choice, json_object=json_object)
         record = llm_call_record(
             seq=len(self.trace.llm_calls) + 1,
             role=role,
@@ -198,9 +213,36 @@ class InvestigationGraph:
         preview = result.data if result.ok and isinstance(result.data, dict) else {"error": result.error}
         return preview, _summarize_tool("get_alert", result)
 
+    def _read_window(self, preview: dict[str, Any], digest: str) -> GraphState:
+        """Fetch the rule and the first page of events. If that is the whole window, no search is left to do."""
+        self.progress.phase("investigate")
+        alert = self.ctx.store.get_alert(self.ctx.case_id)
+        rule = self._call_tool("lookup_sigma_rule", {"rule_id": alert.rule_id})
+        for technique_id in rule.data["attack_technique_ids"] if rule is not None and rule.ok else []:
+            self._call_tool("lookup_attack_technique", {"technique_id": technique_id})
+        page = self._call_tool("search_events", {"limit": MAX_PAGE})
+        events = event_lines(page.data["events"]) if page is not None and page.ok else ""
+        self.whole_window = whole = page is not None and page.ok and not page.truncated
+        self.trace.add_note(f"read_window: {'whole window' if whole else 'first page'} in one read")
+        return {
+            "plan": "Page through the remaining events with search_events, then write."
+            + (analyst_guidance(self.guidance) if self.guidance else ""),
+            "alert_preview": preview,
+            "rule": rule.data if rule is not None and rule.ok else None,
+            "window_events": events,
+            "last_tool_summary": f"{digest}\n\nFirst {MAX_PAGE} events:\n{events}",
+            "tool_digest_parts": [],
+            "investigate_messages": [],
+            "investigate_turns": 0,
+            "done_investigating": whole,
+            "case_file": None,
+        }
+
     def plan_node(self, state: GraphState) -> GraphState:
         self.progress.phase("plan")
         preview, digest = self.bootstrap_alert()
+        if self.read_window:
+            return self._read_window(preview, digest)
         if self.skip_plan:
             plan = (
                 "1. Review the alert trigger and rule\n"
@@ -356,13 +398,13 @@ class InvestigationGraph:
         self.progress.phase("ground")
         ledger = self.ctx.ledger.ids()
         alert = self.ctx.store.get_alert(self.ctx.case_id)
-        query = grounding_query(
-            alert.rule_title,
-            self.ctx.knowledge.rule(alert.rule_id),
-            [e for e in self._boxed_events() if e.event_id in ledger],
-        )
+        fetched = [e for e in self._boxed_events() if e.event_id in ledger]
+        if self.read_window:
+            fetched = search_order(fetched, alert.trigger_event_id)
+        query = grounding_query(alert.rule_title, self.ctx.knowledge.rule(alert.rule_id), fetched)
+        k = WINDOW_GROUND_K if self.read_window else GROUND_K
         found: list[str] = []
-        for technique_id in propose_techniques(self.retriever, self.ctx.knowledge, query):
+        for technique_id in propose_techniques(self.retriever, self.ctx.knowledge, query, k=k):
             if technique_evidence_id(technique_id) in ledger:
                 continue
             result = self._call_tool("lookup_attack_technique", {"technique_id": technique_id})
@@ -372,7 +414,7 @@ class InvestigationGraph:
                 tactics = ", ".join(result.data.get("tactics") or [])
                 found.append(f"{technique_id} {result.data.get('name', '')} ({tactics})")
         self.trace.add_note(f"ground: proposed {len(found)} technique(s)")
-        if not found:
+        if not found or self.read_window:  # the window prompt lists the candidates itself
             return {}
         summary = (
             "ground: ATT&CK techniques matched by search over the fetched evidence "
@@ -380,9 +422,18 @@ class InvestigationGraph:
         )
         return {"tool_digest_parts": [*state.get("tool_digest_parts", []), summary]}
 
+    def _known_pids(self) -> list[int]:
+        return known_pids_from_store(self.ctx.store, self.ctx.case_id, self.ctx.ledger.ids())
+
     def _hydrate_involved_pids(self, case_file: CaseFile) -> CaseFile:
-        known = known_pids_from_store(self.ctx.store, self.ctx.case_id, self.ctx.ledger.ids())
-        return hydrate_involved_pids(case_file, known)
+        return hydrate_involved_pids(case_file, self._known_pids())
+
+    def _without_known_pids(self, case_file: CaseFile) -> CaseFile:
+        """Leave the verifier only the pids no evidence shows. The known ones are added back after the check:
+        a parent seen without its process_create would fail it, and no repair can fix that."""
+        known = set(self._known_pids())
+        pids = [p for p in case_file.scope.involved_pids if p not in known]
+        return case_file.model_copy(update={"scope": case_file.scope.model_copy(update={"involved_pids": pids})})
 
     def _boxed_events(self) -> list[Event]:
         return self.ctx.store.query_events(self.ctx.case_id, limit=1000)
@@ -424,8 +475,10 @@ class InvestigationGraph:
             effect=f"dropped {dropped} persistence item(s) resting on BAM/UserAssist writes" if dropped else None,
         )
         reasons: list[str] = []
+        # The floor corrects a writer that saw a few events of the case. One that read them all keeps its verdict.
+        read_all = self.whole_window
         floored = self._lever(
-            "verdict_floor", filtered, apply_verdict_floor(filtered, self.ctx.knowledge)
+            "verdict_floor", filtered, filtered if read_all else apply_verdict_floor(filtered, self.ctx.knowledge)
         )
         if floored.verdict is not filtered.verdict:
             reasons.append(floor_reason(floored, self.ctx.knowledge))
@@ -443,32 +496,68 @@ class InvestigationGraph:
         lifted = self._lever("decoded_payload", ceiled, lifted)
         if decoded_reason:
             reasons = [decoded_reason]
+        if lifted.verdict is Verdict.LIKELY_BENIGN:
+            lifted = close_as_benign(lifted, alert)
         if lifted.verdict is not written:
             self.trace.add_note(f"verdict: written {written.value}, final {VERDICT_LABEL[lifted.verdict]}")
         reconciled = reconcile_summary(lifted, reasons, decoded=bool(decoded))
         by_id = {e.event_id: e for e in events}
         return rewrite_actions(reconciled, alert, by_id, [d for _, d in decoded])
 
+    def _second_look(self, messages: list[ChatMessage], raw: str, case_file: CaseFile) -> CaseFile:
+        """An answer the model is not sure of goes back once with the definitions. Anything unusable keeps the first."""
+        if not self.read_window or case_file.confidence == "high":
+            return case_file
+        review = [ChatMessage(role="assistant", content=raw), ChatMessage(role="user", content=WINDOW_REVIEW)]
+        answer = self._llm("review", messages + review, json_object=True).content or ""
+        try:
+            second = parse_case_file(answer)
+        except Exception:  # noqa: BLE001  {"keep": true}, an empty answer or a spent budget
+            return case_file
+        self.trace.add_note(f"review: {case_file.verdict} -> {second.verdict}")
+        return second
+
     def write_node(self, state: GraphState) -> GraphState:
         self.progress.phase("write")
         ledger = sorted(self.ctx.ledger.ids())
         attack_candidates = technique_candidates_from_ledger(ledger, self.ctx.knowledge)
         digest = "\n\n".join(state.get("tool_digest_parts", [])[-_DIGEST_PARTS_FOR_WRITE:])
-        messages = [
-            ChatMessage(role="system", content=WRITE_SYSTEM + "\n\n" + CASEFILE_JSON_SCHEMA_HINT),
-            ChatMessage(
-                role="user",
-                content=write_user(
-                    plan=state.get("plan", ""),
-                    ledger_digest=ledger,
-                    tool_digest=digest,
-                    attack_technique_candidates=attack_candidates,
+        if self.read_window:
+            messages = [
+                ChatMessage(role="system", content=WINDOW_SYSTEM),
+                ChatMessage(
+                    role="user",
+                    content=window_user(
+                        alert=state.get("alert_preview", {}),
+                        rule=state.get("rule"),
+                        events=state.get("window_events", "") + ("\n\n" + digest if digest else ""),
+                        candidates=[
+                            f"{t.technique_id} {t.name}"
+                            for t in map(self.ctx.knowledge.technique, attack_candidates)
+                            if t
+                        ],
+                        guidance=analyst_guidance(self.guidance) if self.guidance else "",
+                    ),
                 ),
-            ),
-        ]
-        resp = self._llm("write", messages)
+            ]
+        else:
+            messages = [
+                ChatMessage(role="system", content=WRITE_SYSTEM + "\n\n" + CASEFILE_JSON_SCHEMA_HINT),
+                ChatMessage(
+                    role="user",
+                    content=write_user(
+                        plan=state.get("plan", ""),
+                        ledger_digest=ledger,
+                        tool_digest=digest,
+                        attack_technique_candidates=attack_candidates,
+                    ),
+                ),
+            ]
+        resp = self._llm("write", messages, json_object=self.read_window)
         attempt_raw = resp.content or ""
-        parsed_ok = False
+        if self.read_window and not attempt_raw.strip():
+            self.trace.add_note("write: empty answer, asked again")  # it spent the whole output limit thinking
+            attempt_raw = self._llm("write", messages, json_object=True).content or ""
         case_file: CaseFile | None = None
         first_exc: Exception | None = None
         for attempt in range(2):
@@ -481,14 +570,16 @@ class InvestigationGraph:
                     case_file = _degraded_casefile(f"CaseFile parse failed: {first_exc}", ledger)
                 break
             try:
-                case_file = parse_case_file(attempt_raw)
-                parsed_ok = True
+                first = parse_case_file(attempt_raw, drop_bad_items=attempt == 1)
+                case_file = self._second_look(messages, attempt_raw, first)
                 break
             except Exception as exc:  # noqa: BLE001
                 if attempt == 0:
                     first_exc = exc
+                    self.trace.add_note(f"write: sent back, {str(exc)[:200]!r}")
                     retry_messages = messages + [
-                        ChatMessage(role="assistant", content=attempt_raw),
+                        # Twice a long case file: a runaway answer must not fill the context of its own correction.
+                        ChatMessage(role="assistant", content=attempt_raw[:10_000]),
                         ChatMessage(
                             role="user",
                             content=(
@@ -497,13 +588,11 @@ class InvestigationGraph:
                             ),
                         ),
                     ]
-                    resp2 = self._llm("write", retry_messages)
+                    resp2 = self._llm("write", retry_messages, json_object=self.read_window)
                     attempt_raw = resp2.content or ""
                     continue
                 self.trace.add_note(f"write: parse failed twice: {exc!r}")
                 case_file = _degraded_casefile(f"CaseFile parse failed: {exc}", ledger)
-        if parsed_ok and case_file is not None:
-            case_file = self._hydrate_involved_pids(case_file)
 
         return {
             "case_file": case_file,
@@ -524,6 +613,7 @@ class InvestigationGraph:
             report = verify(empty, self.ctx.ledger, self.ctx.store, self.ctx.case_id, self.ctx.knowledge)
             return {"case_file": empty, "verification": report, "verify_done": True}
 
+        case_file = self._without_known_pids(case_file)
         report = verify(case_file, self.ctx.ledger, self.ctx.store, self.ctx.case_id, self.ctx.knowledge)
         repairs_used = int(state.get("repairs_used") or 0)
         pre_errors = list(state.get("pre_repair_errors") or [])
@@ -534,7 +624,7 @@ class InvestigationGraph:
             status: VerificationStatus = "passed" if repairs_used == 0 else "repaired"
             prior = [VerificationError.model_validate(e) for e in pre_errors]
             return {
-                "case_file": self._apply_levers(case_file),
+                "case_file": self._apply_levers(self._hydrate_involved_pids(case_file)),
                 "verification": VerificationReport(
                     passed=True,
                     status=status,
@@ -592,14 +682,13 @@ class InvestigationGraph:
                 ),
             ),
         ]
-        resp = self._llm("repair", messages)
+        resp = self._llm("repair", messages, json_object=self.read_window)
         repairs_used = int(state.get("repairs_used") or 0) + 1
         try:
             repaired = parse_case_file(resp.content or "")
         except Exception as exc:  # noqa: BLE001
             self.trace.add_note(f"repair: parse failed ({exc!r}); keeping prior case file")
             repaired = case_file
-        repaired = self._hydrate_involved_pids(repaired)
         return {
             "case_file": repaired,
             "repairs_used": repairs_used,
@@ -615,7 +704,6 @@ class InvestigationGraph:
         graph.add_node("verify", self.verify_node)
         graph.add_node("repair", self.repair_node)
         graph.add_edge(START, "plan")
-        graph.add_edge("plan", "investigate")
 
         def _route_investigate(state: GraphState) -> Literal["investigate", "ground"]:
             if state.get("done_investigating"):
@@ -627,9 +715,10 @@ class InvestigationGraph:
                 return "__end__"
             return "repair"
 
-        graph.add_conditional_edges(
-            "investigate", _route_investigate, {"investigate": "investigate", "ground": "ground"}
-        )
+        for node in ("plan", "investigate"):
+            graph.add_conditional_edges(
+                node, _route_investigate, {"investigate": "investigate", "ground": "ground"}
+            )
         graph.add_edge("ground", "write")
         graph.add_edge("write", "verify")
         graph.add_conditional_edges("verify", _route_verify, {"repair": "repair", "__end__": END})

@@ -18,8 +18,20 @@ Record `provenance` (`catalog_id`, `source_url`, `source_sha256`) on every commi
 ## Rebuild
 
 1. Download curated zips listed in `datasets/catalog.yaml` (or use `/tmp/otrf-dl*`).
-2. Run `uv run python scripts/rebuild_otrf_only_scenarios.py` (or `alert2attack dataset build <id>` for one malicious case).
+2. Run `alert2attack dataset build <id>` for one malicious case. The committed set came from
+   `scripts/rebuild_otrf_only_scenarios.py`, then `scripts/realign_alerts.py <folder with the zips>` (2026-12-26), which
+   rebuilt the cases that broke the alert rule below.
 3. Do not invent JSONL lines. Variants are windows or filters over the same downloaded files.
+
+## Alerts
+
+- An alert must be one its own detection rule raises on its own trigger event. `tests/knowledge/test_sigma_match.py`
+  checks every case. The first build took the first process of a recording as the trigger when it found no encoded
+  PowerShell, so 16 of 33 cases alerted on ordinary activity such as `smartscreen.exe`, and in several the attack fell
+  outside the window.
+- The trigger is the first event that a rule for one of the recording's techniques fires on. The window is the trigger's
+  process tree, then the nearest events in time, 48 at most. The same rule built dev and test.
+- A recording no rule fires on has no case (`psh_powershell_httplistener`).
 
 ## Splits
 

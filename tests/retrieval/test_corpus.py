@@ -114,12 +114,12 @@ def test_a_missing_revision_file_is_fine(tmp_path: Path) -> None:
 def test_without_a_catalog_the_corpus_falls_back_and_says_so(tmp_path: Path) -> None:
     corpus = build_corpus(catalog=tmp_path / "does-not-exist.json")
     assert corpus.source == "vendored"
-    assert corpus.n_techniques == 30
+    assert corpus.n_techniques == 33
     assert corpus.catalog_revision is None
 
 
 def test_the_fallback_is_flagged_so_it_cannot_pass_as_the_real_thing() -> None:
-    """The 30 vendored techniques were chosen around the answer key."""
+    """The 33 vendored techniques were chosen around the answer key."""
     assert build_corpus(catalog=Path("nowhere.json")).source != "catalog:attack_catalog.json"
 
 
@@ -131,7 +131,7 @@ def test_sigma_docs_never_carry_technique_tags(tmp_path: Path) -> None:
     turn a rule into a free answer key for any query resembling its alert."""
     corpus = build_corpus(catalog=tmp_path / "none.json")
     rules = corpus.of_kind("sigma_rule")
-    assert len(rules) == 7
+    assert len(rules) == 18
     for doc in rules:
         assert "attack.t" not in doc.text.lower()
         assert doc.doc_id.startswith("rule-")

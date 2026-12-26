@@ -8,11 +8,11 @@ window:
 alert:
   alert_id: alr-syscalls
   host: WORKSTATION5
-  fired_at: '2020-10-19T02:56:14.283000Z'
+  fired_at: '2020-10-19T02:56:14.360000Z'
   rule_id: win_susp_lsass_access
-  rule_title: LSASS Memory Access
+  rule_title: Suspicious LSASS Access
   severity: high
-  trigger_event_id: ev-0029
+  trigger_event_id: ev-0043
 gold:
   verdict: malicious
   techniques:

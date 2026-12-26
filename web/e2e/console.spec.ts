@@ -59,7 +59,7 @@ test("a fresh run streams its steps and ends in a case file", async ({ page }) =
 test("the queue search narrows the list", async ({ page }) => {
   await page.goto("/");
   const rows = page.locator("tbody tr");
-  await expect(rows).toHaveCount(33);
+  await expect(rows).toHaveCount(34);
   await page.getByLabel("Search").fill("psexec");
   await expect(rows).toHaveCount(1);
 });

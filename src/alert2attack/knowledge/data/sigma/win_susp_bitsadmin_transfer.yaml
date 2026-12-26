@@ -1,0 +1,22 @@
+title: File Transfer With Bitsadmin
+slug: win_susp_bitsadmin_transfer
+status: experimental
+description: >
+  Detects bitsadmin.exe starting a transfer job. Update tools use the same service.
+references:
+  - https://github.com/SigmaHQ/sigma
+  - https://attack.mitre.org/techniques/T1197/
+tags:
+  - attack.command_and_control
+  - attack.t1197
+level: medium
+falsepositives:
+  - Software updaters that call bitsadmin
+detection:
+  selection:
+    Image|endswith:
+      - '\bitsadmin.exe'
+    CommandLine|contains:
+      - '/transfer'
+      - '/addfile'
+  condition: selection

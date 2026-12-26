@@ -245,7 +245,7 @@ def eval_run(
 
 @app.command("serve")
 def serve(
-    host: Annotated[str, typer.Option("--host")] = "0.0.0.0",
+    host: Annotated[str, typer.Option("--host")] = "127.0.0.1",
     port: Annotated[int, typer.Option("--port")] = 8000,
 ) -> None:
     """Run the FastAPI investigations API (uvicorn)."""
