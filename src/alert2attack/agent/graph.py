@@ -47,6 +47,7 @@ from alert2attack.agent.verdict_floor import apply_verdict_floor, floor_reason
 from alert2attack.agent.verdict_summary import VERDICT_LABEL, reconcile_summary
 from alert2attack.agent.window_read import (
     WINDOW_GROUND_K,
+    WINDOW_REVIEW,
     WINDOW_SYSTEM,
     event_lines,
     search_order,
@@ -503,6 +504,19 @@ class InvestigationGraph:
         by_id = {e.event_id: e for e in events}
         return rewrite_actions(reconciled, alert, by_id, [d for _, d in decoded])
 
+    def _second_look(self, messages: list[ChatMessage], raw: str, case_file: CaseFile) -> CaseFile:
+        """An answer the model is not sure of goes back once with the definitions. Anything unusable keeps the first."""
+        if not self.read_window or case_file.confidence == "high":
+            return case_file
+        review = [ChatMessage(role="assistant", content=raw), ChatMessage(role="user", content=WINDOW_REVIEW)]
+        answer = self._llm("review", messages + review, json_object=True).content or ""
+        try:
+            second = parse_case_file(answer)
+        except Exception:  # noqa: BLE001  {"keep": true}, an empty answer or a spent budget
+            return case_file
+        self.trace.add_note(f"review: {case_file.verdict} -> {second.verdict}")
+        return second
+
     def write_node(self, state: GraphState) -> GraphState:
         self.progress.phase("write")
         ledger = sorted(self.ctx.ledger.ids())
@@ -541,6 +555,9 @@ class InvestigationGraph:
             ]
         resp = self._llm("write", messages, json_object=self.read_window)
         attempt_raw = resp.content or ""
+        if self.read_window and not attempt_raw.strip():
+            self.trace.add_note("write: empty answer, asked again")  # it spent the whole output limit thinking
+            attempt_raw = self._llm("write", messages, json_object=True).content or ""
         case_file: CaseFile | None = None
         first_exc: Exception | None = None
         for attempt in range(2):
@@ -553,7 +570,7 @@ class InvestigationGraph:
                     case_file = _degraded_casefile(f"CaseFile parse failed: {first_exc}", ledger)
                 break
             try:
-                case_file = parse_case_file(attempt_raw)
+                case_file = self._second_look(messages, attempt_raw, parse_case_file(attempt_raw))
                 break
             except Exception as exc:  # noqa: BLE001
                 if attempt == 0:

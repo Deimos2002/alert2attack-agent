@@ -47,6 +47,7 @@ Verdict
 - not_enough_evidence: too little was recorded to tell.
 
 Fields
+- verdict, one of the four above, and confidence: always first.
 - summary: at most 3 sentences. timeline: at most 6 key events.
 - techniques: a candidate only when the events show that behaviour, with its attack-T id and the event
   ids as evidence.
@@ -63,6 +64,17 @@ Fields
            "persistence": [{"text": "...", "evidence": ["ev-0001"]}], "beyond_process": false},
  "next_actions": [{"action": "isolate_host", "rationale": {"text": "...", "evidence": ["ev-0001"]}}],
  "open_questions": ["..."]}"""
+
+# Sent only when the first answer is not "high" confidence. On dev, every wrong verdict that came and went was one.
+WINDOW_REVIEW = """You were not sure, so check this answer against the verdict definitions before it is final.
+- Name who started each process that matters: a person or a script, or Windows itself (a service host, the task
+  scheduler, COM). What Windows starts by itself, running its own component with no outside file, address or
+  account in the command line, is Windows doing its own work: likely_benign.
+- For what a person or a script did, judge the act: if it is an attacker technique as defined above, the verdict
+  is malicious. It changes nothing that the next step was not recorded, or that an administrator or a developer
+  could have typed the same command.
+- suspicious cannot name a technique the events show: either it is shown, or it does not belong in the answer.
+Return {"keep": true} if the answer stands. Otherwise return the corrected, complete CaseFile JSON object."""
 
 
 def read_window_from_env() -> bool:

@@ -45,6 +45,7 @@ def normalize_casefile_dict(payload: dict[str, Any]) -> dict[str, Any]:
     - Drop unknown top-level keys (e.g. case_id / case_name).
     - Alias description → summary only when summary is absent.
     - Default missing confidence to low when a verdict is present.
+    - Drop a timeline line or a technique that cites nothing.
     - Read a technique id written as its evidence id (attack-T1059.001).
     - Keep the text of an open question written as a claim.
     - Clip summary to 3 real sentences (not raw `.exe` / `T1218.005` / hostname periods).
@@ -58,6 +59,9 @@ def normalize_casefile_dict(payload: dict[str, Any]) -> dict[str, Any]:
     normalized = {key: value for key, value in data.items() if key in _CASEFILE_FIELDS}
     if "verdict" in normalized and "confidence" not in normalized:
         normalized["confidence"] = "low"
+    for field in ("timeline", "techniques"):  # a line that cites nothing goes, as in the verifier; the rest stays
+        if isinstance(normalized.get(field), list):
+            normalized[field] = [x for x in normalized[field] if not isinstance(x, dict) or x.get("evidence")]
     if isinstance(normalized.get("techniques"), list):
         normalized["techniques"] = [
             {**t, "technique_id": t["technique_id"].removeprefix("attack-")}

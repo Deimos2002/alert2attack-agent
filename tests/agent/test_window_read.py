@@ -49,12 +49,44 @@ def test_one_model_call_sees_every_event(downloader_scenario: Scenario) -> None:
     assert result.verification is not None and result.verification.status == "passed"
 
 
+def _unsure(evidence: str) -> ChatResponse:
+    draft = json.loads(_casefile(evidence).content or "")
+    return ChatResponse(content=json.dumps(draft | {"verdict": "suspicious", "confidence": "medium"}))
+
+
+@pytest.mark.parametrize(
+    ("second", "verdict"),
+    [("corrected", "malicious"), ('{"keep": true}', "suspicious"), ("not json", "suspicious"), ("", "suspicious")],
+)
+def test_an_unsure_answer_is_checked_once_and_a_sure_one_never(
+    downloader_scenario: Scenario, second: str, verdict: str
+) -> None:
+    trigger = downloader_scenario.alert.trigger_event_id
+    look = _casefile(trigger) if second == "corrected" else ChatResponse(content=second)
+    result = _run(downloader_scenario, [_unsure(trigger), look])
+    assert [c.role for c in result.trace.llm_calls] == ["write", "review"]
+    assert result.case_file.verdict == verdict
+    # The case goes first and unchanged, so the endpoint bills it at the cached price.
+    first, review = (c.messages for c in result.trace.llm_calls)
+    assert review[: len(first)] == first
+    assert [c.role for c in _run(downloader_scenario, [_casefile(trigger)]).trace.llm_calls] == ["write"]
+
+
+def test_an_empty_answer_is_asked_for_once_more(downloader_scenario: Scenario) -> None:
+    """A reasoning model can spend its whole output limit thinking; the case was then closed as not enough evidence."""
+    trigger = downloader_scenario.alert.trigger_event_id
+    result = _run(downloader_scenario, [ChatResponse(content=""), _casefile(trigger)])
+    assert result.case_file.verdict == "malicious"
+    twice = _run(downloader_scenario, [ChatResponse(content=""), ChatResponse(content="")])
+    assert twice.case_file.verdict == "not_enough_evidence" and len(twice.trace.llm_calls) == 2
+
+
 def test_the_replay_model_still_finishes_a_case(downloader_scenario: Scenario) -> None:
     """The demo falls back to it past the daily cap; it answers by turn, and here the first turn is the write."""
     agent = Investigator(llm=ReplayChat(delay_s=0), budget=Budget(), read_window=True)
     result = agent.run_scenario(downloader_scenario)
     assert result.case_file.summary.startswith("Replay responder")
-    assert len(result.trace.llm_calls) == 1
+    assert [c.role for c in result.trace.llm_calls] == ["write", "review"]  # it is never sure
     assert result.verification is not None and result.verification.status == "passed"
 
 

@@ -157,3 +157,13 @@ def test_a_field_the_schema_does_not_have_is_dropped_not_sent_back() -> None:
     assert parsed.rationale.text == "watch"
     with pytest.raises(ValidationError):  # anything else still goes back to the model
         parse_case_file(json.dumps(raw | {"next_actions": [{"action": "reboot", "rationale": action["rationale"]}]}))
+
+
+def test_an_uncited_line_is_dropped_not_the_whole_answer() -> None:
+    cited = {"ts": "2022-08-04T15:20:00Z", "text": "sc.exe ran", "evidence": ["ev-0001"]}
+    raw = {"verdict": "malicious", "confidence": "high", "summary": "s"}
+    raw["timeline"] = [cited, {"ts": "2022-08-04T15:21:00Z", "text": "no source"}, cited | {"evidence": []}]
+    raw["techniques"] = [{"technique_id": "T1059.001"}, {"technique_id": "T1218.005", "evidence": ["ev-0001"]}]
+    parsed = parse_case_file(json.dumps(raw))
+    assert [entry.text for entry in parsed.timeline] == ["sc.exe ran"]
+    assert [t.technique_id for t in parsed.techniques] == ["T1218.005"]
