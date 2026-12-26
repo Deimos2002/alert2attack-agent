@@ -72,6 +72,18 @@ def test_an_unsure_answer_is_checked_once_and_a_sure_one_never(
     assert [c.role for c in _run(downloader_scenario, [_casefile(trigger)]).trace.llm_calls] == ["write"]
 
 
+def test_one_malformed_line_does_not_throw_away_the_answer(downloader_scenario: Scenario) -> None:
+    """A stray string among the actions, twice in a row, closed a case the model had called malicious."""
+    draft = json.loads(_casefile(downloader_scenario.alert.trigger_event_id).content or "")
+    draft["next_actions"] += ["open_questions=[", {"action": "reboot"}]
+    bad = ChatResponse(content=json.dumps(draft))
+    result = _run(downloader_scenario, [bad, bad])
+    assert result.case_file.verdict == "malicious"
+    assert [a.action for a in result.case_file.next_actions][:1] == ["isolate_host"]
+    no_verdict = ChatResponse(content=json.dumps({k: v for k, v in draft.items() if k != "verdict"}))
+    assert _run(downloader_scenario, [no_verdict, no_verdict]).case_file.verdict == "not_enough_evidence"
+
+
 def test_an_empty_answer_is_asked_for_once_more(downloader_scenario: Scenario) -> None:
     """A reasoning model can spend its whole output limit thinking; the case was then closed as not enough evidence."""
     trigger = downloader_scenario.alert.trigger_event_id

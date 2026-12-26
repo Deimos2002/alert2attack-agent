@@ -14,6 +14,7 @@ _JSON_RE = re.compile(r"\{.*\}", re.DOTALL)
 # A valid JSON escape, or a lone backslash: models copy Windows paths without doubling them.
 _ESCAPE_RE = re.compile(r'\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})|\\')
 _CASEFILE_FIELDS = frozenset(CaseFile.model_fields)
+_LIST_FIELDS = frozenset({"timeline", "techniques", "next_actions", "open_questions"})
 
 
 def extract_json_object(text: str) -> dict[str, Any]:
@@ -80,19 +81,26 @@ def normalize_casefile_dict(payload: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-def parse_case_file(raw: str) -> CaseFile:
-    """Extract, normalize, and validate CaseFile JSON, timeline in time order. Raises on failure."""
+def parse_case_file(raw: str, *, drop_bad_items: bool = False) -> CaseFile:
+    """Extract, normalize, and validate CaseFile JSON, timeline in time order. Raises on failure.
+
+    drop_bad_items: a malformed entry of a list goes on its own, for an answer that will not be asked for again.
+    """
     data = normalize_casefile_dict(extract_json_object(raw))
     try:
         case_file = CaseFile.model_validate(data)
     except ValidationError as exc:
-        extra = [error["loc"] for error in exc.errors() if error["type"] == "extra_forbidden"]
-        if not extra:
+        errors = exc.errors()
+        bad = {error["loc"][:2] for error in errors if drop_bad_items and error["loc"][0] in _LIST_FIELDS}
+        extra = [e["loc"] for e in errors if e["type"] == "extra_forbidden" and e["loc"][:2] not in bad]
+        if not extra and not bad:
             raise
         for *path, field in extra:  # a field the schema does not have: drop it rather than ask again
             node: Any = data
             for step in path:
                 node = node[step]
             node.pop(field)
+        for name, index in sorted(bad, reverse=True):
+            del data[str(name)][int(index)]
         case_file = CaseFile.model_validate(data)
     return case_file.model_copy(update={"timeline": sorted(case_file.timeline, key=lambda entry: entry.ts)})

@@ -570,7 +570,8 @@ class InvestigationGraph:
                     case_file = _degraded_casefile(f"CaseFile parse failed: {first_exc}", ledger)
                 break
             try:
-                case_file = self._second_look(messages, attempt_raw, parse_case_file(attempt_raw))
+                first = parse_case_file(attempt_raw, drop_bad_items=attempt == 1)
+                case_file = self._second_look(messages, attempt_raw, first)
                 break
             except Exception as exc:  # noqa: BLE001
                 if attempt == 0:
