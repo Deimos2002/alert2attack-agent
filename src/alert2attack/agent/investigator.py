@@ -12,6 +12,7 @@ from alert2attack.agent.llm import ChatModel, ScriptedChat, ollama_from_env
 from alert2attack.agent.progress import ProgressEmitter, ProgressSink
 from alert2attack.agent.technique_grounding import retriever_from_env
 from alert2attack.agent.trace import Trace
+from alert2attack.agent.window_read import read_window_from_env
 from alert2attack.domain.casefile import CaseFile
 from alert2attack.domain.scenario import SCENARIOS_ROOT, Scenario, load_scenario
 from alert2attack.knowledge.base import KnowledgeBase
@@ -45,8 +46,10 @@ class Investigator:
         progress: ProgressSink | None = None,
         retriever: Retriever | None = None,
         guidance: str | None = None,
+        read_window: bool | None = None,
     ) -> None:
         self.llm = llm
+        self.read_window = read_window_from_env() if read_window is None else read_window
         self.guidance = guidance
         self.registry = registry or default_registry()
         self.knowledge = knowledge or KnowledgeBase.load_default()
@@ -84,6 +87,7 @@ class Investigator:
             progress=emitter,
             retriever=self.retriever,
             guidance=self.guidance,
+            read_window=self.read_window,
         ).build()
         turn_cap = self.max_investigate_turns if self.max_investigate_turns > 0 else 256
         state = run_graph(built, recursion_limit=turn_cap + self.max_repairs * 2 + 8)

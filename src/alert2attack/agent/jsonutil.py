@@ -38,6 +38,7 @@ def normalize_casefile_dict(payload: dict[str, Any]) -> dict[str, Any]:
     - Drop unknown top-level keys (e.g. case_id / case_name).
     - Alias description → summary only when summary is absent.
     - Default missing confidence to low when a verdict is present.
+    - Read a technique id written as its evidence id (attack-T1059.001).
     - Clip summary to 3 real sentences (not raw `.exe` / `T1218.005` / hostname periods).
     Never invents verdict, techniques, timeline, or evidence ids.
     """
@@ -49,6 +50,13 @@ def normalize_casefile_dict(payload: dict[str, Any]) -> dict[str, Any]:
     normalized = {key: value for key, value in data.items() if key in _CASEFILE_FIELDS}
     if "verdict" in normalized and "confidence" not in normalized:
         normalized["confidence"] = "low"
+    if isinstance(normalized.get("techniques"), list):
+        normalized["techniques"] = [
+            {**t, "technique_id": t["technique_id"].removeprefix("attack-")}
+            if isinstance(t, dict) and isinstance(t.get("technique_id"), str)
+            else t
+            for t in normalized["techniques"]
+        ]
     summary = normalized.get("summary")
     if isinstance(summary, str) and summary.strip():
         normalized["summary"] = clip_summary_sentences(summary)
@@ -56,5 +64,6 @@ def normalize_casefile_dict(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def parse_case_file(raw: str) -> CaseFile:
-    """Extract, normalize, and validate CaseFile JSON. Raises on failure."""
-    return CaseFile.model_validate(normalize_casefile_dict(extract_json_object(raw)))
+    """Extract, normalize, and validate CaseFile JSON, timeline in time order. Raises on failure."""
+    case_file = CaseFile.model_validate(normalize_casefile_dict(extract_json_object(raw)))
+    return case_file.model_copy(update={"timeline": sorted(case_file.timeline, key=lambda entry: entry.ts)})

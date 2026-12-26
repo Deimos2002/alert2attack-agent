@@ -70,6 +70,21 @@ def test_parse_case_file_accepts_fenced_json_and_strips_extras() -> None:
     assert cf.confidence == "medium"
 
 
+def test_a_technique_written_as_its_evidence_id_is_read_not_sent_back() -> None:
+    """The model copies `attack-T1059.001` from the candidate list. Rejecting it cost a second full call per case."""
+    technique = {"technique_id": "attack-T1059.001", "evidence": ["ev-0001"], "note": ""}
+    normalized = normalize_casefile_dict({"verdict": "malicious", "techniques": [technique, "junk"]})
+    assert normalized["techniques"] == [{**technique, "technique_id": "T1059.001"}, "junk"]
+
+
+def test_the_timeline_is_put_in_order_without_asking_the_model() -> None:
+    """The verifier rejects an unsorted timeline, and each rejection was a whole model call."""
+    entries = [{"ts": f"2024-01-01T00:0{n}:00Z", "text": f"t{n}", "evidence": ["ev-0001"]} for n in (3, 1, 2)]
+    raw = json.dumps({"verdict": "malicious", "confidence": "high", "summary": "s", "timeline": entries,
+                      "techniques": [], "scope": {}, "next_actions": [], "open_questions": []})
+    assert [e.text for e in parse_case_file(raw).timeline] == ["t1", "t2", "t3"]
+
+
 def test_parse_case_file_raises_on_empty_or_invalid() -> None:
     with pytest.raises(ValueError, match="no JSON object"):
         parse_case_file("")
