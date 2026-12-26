@@ -468,7 +468,6 @@ class InvestigationGraph:
         ]
         resp = self._llm("write", messages)
         attempt_raw = resp.content or ""
-        parsed_ok = False
         case_file: CaseFile | None = None
         first_exc: Exception | None = None
         for attempt in range(2):
@@ -482,7 +481,6 @@ class InvestigationGraph:
                 break
             try:
                 case_file = parse_case_file(attempt_raw)
-                parsed_ok = True
                 break
             except Exception as exc:  # noqa: BLE001
                 if attempt == 0:
@@ -502,8 +500,6 @@ class InvestigationGraph:
                     continue
                 self.trace.add_note(f"write: parse failed twice: {exc!r}")
                 case_file = _degraded_casefile(f"CaseFile parse failed: {exc}", ledger)
-        if parsed_ok and case_file is not None:
-            case_file = self._hydrate_involved_pids(case_file)
 
         return {
             "case_file": case_file,
@@ -534,7 +530,8 @@ class InvestigationGraph:
             status: VerificationStatus = "passed" if repairs_used == 0 else "repaired"
             prior = [VerificationError.model_validate(e) for e in pre_errors]
             return {
-                "case_file": self._apply_levers(case_file),
+                # Added after the check: a parent with no process_create would fail it, and no repair can fix that.
+                "case_file": self._apply_levers(self._hydrate_involved_pids(case_file)),
                 "verification": VerificationReport(
                     passed=True,
                     status=status,
@@ -599,7 +596,6 @@ class InvestigationGraph:
         except Exception as exc:  # noqa: BLE001
             self.trace.add_note(f"repair: parse failed ({exc!r}); keeping prior case file")
             repaired = case_file
-        repaired = self._hydrate_involved_pids(repaired)
         return {
             "case_file": repaired,
             "repairs_used": repairs_used,

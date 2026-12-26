@@ -105,31 +105,14 @@ def test_a_replay_run_drives_the_real_pipeline(downloader_scenario: Scenario) ->
     assert any(e.type == "lever" for e in sink.events)
 
 
-def test_replay_can_end_degraded_and_that_is_the_verifier_working(
-    downloader_scenario: Scenario,
-) -> None:
-    """Documents a real interaction, not a replay defect.
-
-    The graph hydrates ``scope.involved_pids`` from the store after the write.
-    It can add a pid that was only ever seen as a ppid or in a non-process
-    event, and verification then rejects it because no ``process_create`` for
-    that pid is in the ledger. The claim is stripped and the case ships
-    degraded — which is the verifier doing its job, and is exactly what the
-    console's degraded banner is for.
-
-    A real model on this scenario hits the same path; nothing here is specific
-    to the replay responder.
-    """
+def test_a_replay_that_cites_only_the_ledger_passes_without_repair(downloader_scenario: Scenario) -> None:
     result = Investigator(
         llm=ReplayChat(delay_s=0),
         budget=Budget(max_tool_calls=8, max_llm_calls=10),
     ).run_scenario(downloader_scenario)
 
     assert result.verification is not None
-    assert result.verification.status in {"passed", "repaired", "degraded"}
-    if result.verification.status == "degraded":
-        assert result.verification.stripped_claims > 0
-        assert not result.verification.errors, "stripping must leave nothing unsupported"
+    assert (result.verification.status, result.verification.repairs_used) == ("passed", 0)
 
 
 def test_replay_citations_are_all_in_the_ledger(downloader_scenario: Scenario) -> None:
