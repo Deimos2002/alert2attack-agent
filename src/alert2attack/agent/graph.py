@@ -380,9 +380,18 @@ class InvestigationGraph:
         )
         return {"tool_digest_parts": [*state.get("tool_digest_parts", []), summary]}
 
+    def _known_pids(self) -> list[int]:
+        return known_pids_from_store(self.ctx.store, self.ctx.case_id, self.ctx.ledger.ids())
+
     def _hydrate_involved_pids(self, case_file: CaseFile) -> CaseFile:
-        known = known_pids_from_store(self.ctx.store, self.ctx.case_id, self.ctx.ledger.ids())
-        return hydrate_involved_pids(case_file, known)
+        return hydrate_involved_pids(case_file, self._known_pids())
+
+    def _without_known_pids(self, case_file: CaseFile) -> CaseFile:
+        """Leave the verifier only the pids no evidence shows. The known ones are added back after the check:
+        a parent seen without its process_create would fail it, and no repair can fix that."""
+        known = set(self._known_pids())
+        pids = [p for p in case_file.scope.involved_pids if p not in known]
+        return case_file.model_copy(update={"scope": case_file.scope.model_copy(update={"involved_pids": pids})})
 
     def _boxed_events(self) -> list[Event]:
         return self.ctx.store.query_events(self.ctx.case_id, limit=1000)
@@ -520,6 +529,7 @@ class InvestigationGraph:
             report = verify(empty, self.ctx.ledger, self.ctx.store, self.ctx.case_id, self.ctx.knowledge)
             return {"case_file": empty, "verification": report, "verify_done": True}
 
+        case_file = self._without_known_pids(case_file)
         report = verify(case_file, self.ctx.ledger, self.ctx.store, self.ctx.case_id, self.ctx.knowledge)
         repairs_used = int(state.get("repairs_used") or 0)
         pre_errors = list(state.get("pre_repair_errors") or [])
@@ -530,7 +540,6 @@ class InvestigationGraph:
             status: VerificationStatus = "passed" if repairs_used == 0 else "repaired"
             prior = [VerificationError.model_validate(e) for e in pre_errors]
             return {
-                # Added after the check: a parent with no process_create would fail it, and no repair can fix that.
                 "case_file": self._apply_levers(self._hydrate_involved_pids(case_file)),
                 "verification": VerificationReport(
                     passed=True,

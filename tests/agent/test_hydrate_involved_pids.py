@@ -180,6 +180,17 @@ def test_pids_the_code_adds_never_cost_a_repair(downloader_scenario: Scenario) -
     assert result.case_file.open_questions == []
 
 
+def test_a_parent_the_model_names_from_the_evidence_costs_no_repair(downloader_scenario: Scenario) -> None:
+    """4120 is the trigger's parent: seen in the alert, with no process_create fetched. The code adds it anyway."""
+    chat = ScriptedChat([ChatResponse(content=c) for c in ("plan", "ready", _write_json(involved_pids=[5288, 4120]))])
+    result = Investigator(llm=chat, budget=Budget(max_tool_calls=4, max_llm_calls=10)).run_scenario(
+        downloader_scenario
+    )
+    assert result.verification is not None
+    assert (result.verification.status, result.verification.repairs_used) == ("passed", 0)
+    assert {5288, 4120} <= set(result.case_file.scope.involved_pids)
+
+
 def test_a_pid_the_model_invents_is_still_repaired_then_stripped(downloader_scenario: Scenario) -> None:
     write = _write_json(involved_pids=[5288, 99999])
     chat = ScriptedChat([ChatResponse(content=c) for c in ("plan", "ready", write, write, write)])
