@@ -3,16 +3,16 @@ split: dev
 origin: otrf
 description: OTRF-derived boxed case for otrf_psh_python_webserver
 window:
-  start: '2020-10-29T04:16:09.914000Z'
-  end: '2020-10-29T04:16:09.994000Z'
+  start: '2020-10-29T04:16:07.471000Z'
+  end: '2020-10-29T04:16:10.367000Z'
 alert:
   alert_id: alr-ebserver
   host: WORKSTATION5
   fired_at: '2020-10-29T04:16:09.914000Z'
-  rule_id: win_powershell_encoded_command
-  rule_title: Suspicious Encoded PowerShell Command Line
+  rule_id: win_firewall_rule_added
+  rule_title: Firewall Rule Added With Netsh
   severity: high
-  trigger_event_id: ev-0001
+  trigger_event_id: ev-0002
 gold:
   verdict: malicious
   techniques:

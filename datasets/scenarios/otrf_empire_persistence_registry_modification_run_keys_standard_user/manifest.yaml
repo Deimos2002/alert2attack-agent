@@ -3,25 +3,26 @@ split: dev
 origin: otrf
 description: OTRF-derived boxed case for otrf_empire_persistence_registry_modification_run_keys_standard_user
 window:
-  start: '2020-09-04T07:07:18.138000Z'
-  end: '2020-09-04T07:07:18.201000Z'
+  start: '2020-09-04T07:06:20.646000Z'
+  end: '2020-09-04T07:07:17.669000Z'
 alert:
   alert_id: alr-ard_user
   host: WORKSTATION5.theshire.local
-  fired_at: '2020-09-04T07:07:18.180000Z'
+  fired_at: '2020-09-04T07:06:21.311000Z'
   rule_id: win_susp_run_key
-  rule_title: Registry Run Key Persistence
+  rule_title: Suspicious Registry Run Key Modification
   severity: high
-  trigger_event_id: ev-0024
+  trigger_event_id: ev-0004
 gold:
   verdict: malicious
   techniques:
   - T1547.001
-  root_pid: 4796
+  root_pid: 5376
   key_pids:
-  - 4796
-  - 4796
-  persistence_evidence: []
+  - 5376
+  - 5376
+  persistence_evidence:
+  - ev-0004
   acceptable_actions:
   - isolate_host
   - kill_process

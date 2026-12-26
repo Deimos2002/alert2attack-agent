@@ -8,11 +8,11 @@ window:
 alert:
   alert_id: alr-pt_batch
   host: WORKSTATION5
-  fired_at: '2020-10-20T02:47:08.745000Z'
-  rule_id: win_susp_run_key
-  rule_title: Registry Run Key Persistence
+  fired_at: '2020-10-20T02:47:08.761000Z'
+  rule_id: win_logon_script_registry
+  rule_title: Logon Script Set In The Registry
   severity: high
-  trigger_event_id: ev-0011
+  trigger_event_id: ev-0027
 gold:
   verdict: malicious
   techniques:

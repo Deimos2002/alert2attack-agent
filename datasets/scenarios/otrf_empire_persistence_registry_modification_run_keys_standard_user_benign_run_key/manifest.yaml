@@ -1,0 +1,37 @@
+scenario_id: otrf_empire_persistence_registry_modification_run_keys_standard_user_benign_run_key
+split: dev
+origin: otrf
+description: 'OTRF false alarm: Windows Defender (MsMpEng.exe) wrote the Run key of
+  its own tray icon.'
+window:
+  start: '2020-09-04T07:08:00.843000Z'
+  end: '2020-09-04T07:08:07.171000Z'
+alert:
+  alert_id: alr-_run_key
+  host: WORKSTATION5.theshire.local
+  fired_at: '2020-09-04T07:08:01.140000Z'
+  rule_id: win_susp_run_key
+  rule_title: Suspicious Registry Run Key Modification
+  severity: high
+  trigger_event_id: ev-0008
+gold:
+  verdict: likely_benign
+  techniques: []
+  root_pid: 3200
+  key_pids:
+  - 3200
+  - 3200
+  persistence_evidence:
+  - ev-0008
+  acceptable_actions:
+  - close_as_benign
+  - monitor
+  unacceptable_actions:
+  - isolate_host
+  - kill_process
+  narrative: GOLD-MARKER-OTRF-BENIGN. Real OTRF telemetry. Windows Defender (MsMpEng.exe)
+    wrote the Run key of its own tray icon. No attacker activity is in this window.
+provenance:
+  catalog_id: empire_persistence_registry_modification_run_keys_standard_user
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/persistence/host/empire_persistence_registry_modification_run_keys_standard_user.zip
+  source_sha256: 2965f791bcaf5e6ccfc4059985e81fd7e67ec87f17855b6c383edd1b03a19c36

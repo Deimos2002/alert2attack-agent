@@ -1,0 +1,20 @@
+title: EventLog Service Start Type Changed
+slug: win_eventlog_service_start_changed
+status: experimental
+description: >
+  Detects a registry write to the start type of the Windows EventLog service. Value 4 disables logging after the
+  next restart; configuration tools can also write the default value back.
+references:
+  - https://github.com/SigmaHQ/sigma
+  - https://attack.mitre.org/techniques/T1562/002/
+tags:
+  - attack.defense_evasion
+  - attack.t1562.002
+level: high
+falsepositives:
+  - Configuration management restoring the default start type
+detection:
+  selection:
+    TargetObject|endswith:
+      - '\Services\EventLog\Start'
+  condition: selection

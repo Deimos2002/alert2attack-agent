@@ -19,15 +19,17 @@ from alert2attack.agent.llm import ChatResponse, ScriptedChat, ToolCallRequest
 from alert2attack.agent.replay import ReplayChat
 from alert2attack.agent.verdict_summary import reconcile_summary, summary_agrees
 from alert2attack.domain.casefile import CaseFile, NextAction, Verdict
-from alert2attack.domain.scenario import SCENARIOS_ROOT, iter_scenarios, load_scenario
+from alert2attack.domain.events import Event, EventKind
+from alert2attack.domain.scenario import SCENARIOS_ROOT, Scenario, iter_scenarios, load_scenario
 
 EMPIRE_CASES = {
     # The reviewer's case: a 5,008-character stager on whoami's parent PowerShell.
-    "otrf_empire_mimikatz_logonpasswords": "ev-0018",
+    "otrf_empire_mimikatz_logonpasswords": "ev-0006",
     "otrf_empire_schtasks_creation_execution_elevated_user": "ev-0010",
 }
 NTDS = "otrf_cmd_dumping_ntds_dit_file_ntdsutil"
-BAM_WRITE = "ev-0029"  # HKLM\...\Services\bam\State\UserSettings\<sid>\...\conhost.exe
+NTDS_TRIGGER = "ev-0007"
+BAM_WRITE = "ev-0049"
 
 
 def _write(payload: dict[str, Any]) -> list[ChatResponse]:
@@ -35,10 +37,10 @@ def _write(payload: dict[str, Any]) -> list[ChatResponse]:
     return [ChatResponse(content=raw)] * 4
 
 
-def _run(scenario_id: str, responses: list[ChatResponse]) -> InvestigationResult:
+def _run(scenario: str | Scenario, responses: list[ChatResponse]) -> InvestigationResult:
     return Investigator(
         llm=ScriptedChat(responses), budget=Budget(max_tool_calls=12, max_llm_calls=12), max_repairs=1
-    ).run_scenario(load_scenario(SCENARIOS_ROOT / scenario_id))
+    ).run_scenario(load_scenario(SCENARIOS_ROOT / scenario) if isinstance(scenario, str) else scenario)
 
 
 # -- 1. encoded PowerShell ------------------------------------------------------
@@ -49,6 +51,9 @@ def test_empire_stager_is_decoded_and_called_malicious(scenario_id: str, trigger
     """The writer repeats the review's run: suspicious, 'could not be decoded'."""
     responses = [
         ChatResponse(content="plan: read the alert, decode the parent command line"),
+        ChatResponse(
+            tool_calls=(ToolCallRequest(id="s1", name="search_events", arguments={"kind": "process_create"}),)
+        ),
         ChatResponse(content="ready to write"),
         *_write(
             {
@@ -93,13 +98,28 @@ def test_empire_stager_is_decoded_and_called_malicious(scenario_id: str, trigger
 # -- 2. BAM is bookkeeping, not persistence --------------------------------------
 
 
+def _ntds_with_a_bam_write() -> Scenario:
+    """The recording holds this write; the published window, 48 events around the alert, does not."""
+    scenario = load_scenario(SCENARIOS_ROOT / NTDS)
+    bam = Event(
+        event_id=BAM_WRITE,
+        kind=EventKind.REGISTRY_SET,
+        ts=scenario.window.end,
+        host=scenario.alert.host,
+        image="C:\\Windows\\system32\\svchost.exe",
+        target_path="HKLM\\System\\CurrentControlSet\\Services\\bam\\State\\UserSettings\\S-1-5-21\\conhost.exe",
+        details="Binary Data",
+    )
+    return scenario.model_copy(update={"events": [*scenario.events, bam]})
+
+
 def _ntds_writer(**overrides: Any) -> dict[str, Any]:
     base: dict[str, Any] = {
         "verdict": "suspicious",
         "confidence": "low",
         "summary": "cmd.exe ran on DC01 and wrote a service registry key. The activity is ambiguous.",
         "timeline": [
-            {"ts": "2023-07-19T16:02:23.992Z", "text": "cmd.exe started", "evidence": ["ev-0018"]},
+            {"ts": "2023-07-19T16:02:23.992Z", "text": "cmd.exe started", "evidence": [NTDS_TRIGGER]},
             {"ts": "2023-07-19T16:02:24.101Z", "text": "registry write under Services", "evidence": [BAM_WRITE]},
         ],
         "techniques": [{"technique_id": "T1543.003", "evidence": [BAM_WRITE], "note": "service key"}],
@@ -108,7 +128,7 @@ def _ntds_writer(**overrides: Any) -> dict[str, Any]:
             "persistence": [{"text": "Service registry key written", "evidence": [BAM_WRITE]}],
             "beyond_process": False,
         },
-        "next_actions": [{"action": "escalate", "rationale": {"text": "review", "evidence": ["ev-0018"]}}],
+        "next_actions": [{"action": "escalate", "rationale": {"text": "review", "evidence": [NTDS_TRIGGER]}}],
         "open_questions": [],
     }
     base.update(overrides)
@@ -129,7 +149,7 @@ def _ntds_responses(payload: dict[str, Any], *extra_tools: ToolCallRequest) -> l
 
 
 def test_bam_write_is_not_persistence_and_does_not_lift_the_verdict() -> None:
-    result = _run(NTDS, _ntds_responses(_ntds_writer()))
+    result = _run(_ntds_with_a_bam_write(), _ntds_responses(_ntds_writer()))
     cf = result.case_file
     assert cf.scope.persistence == []
     assert all(t.technique_id != "T1543.003" for t in cf.techniques)
@@ -142,11 +162,11 @@ def test_credential_dumping_still_drives_the_verdict_on_its_own() -> None:
     payload = _ntds_writer(
         techniques=[
             {"technique_id": "T1543.003", "evidence": [BAM_WRITE], "note": "service key"},
-            {"technique_id": "T1003.003", "evidence": ["ev-0018", "attack-T1003.003"], "note": "NTDS"},
+            {"technique_id": "T1003.003", "evidence": [NTDS_TRIGGER, "attack-T1003.003"], "note": "NTDS"},
         ]
     )
     lookup = ToolCallRequest(id="a1", name="lookup_attack_technique", arguments={"technique_id": "T1003.003"})
-    cf = _run(NTDS, _ntds_responses(payload, lookup)).case_file
+    cf = _run(_ntds_with_a_bam_write(), _ntds_responses(payload, lookup)).case_file
     assert cf.verdict is Verdict.MALICIOUS
     assert [t.technique_id for t in cf.techniques] == ["T1003.003"]
     assert "credential-access (T1003.003)" in cf.summary

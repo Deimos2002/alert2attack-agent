@@ -13,10 +13,12 @@ from urllib.request import urlopen
 import yaml
 
 from alert2attack.dataset.otrf import iter_normalized
-from alert2attack.dataset.window import box_events
+from alert2attack.dataset.window import assign_evidence_ids, box_events
 from alert2attack.domain.alert import Alert, Severity
 from alert2attack.domain.events import Event, EventKind
 from alert2attack.domain.scenario import Gold, Provenance, Scenario, Window
+from alert2attack.knowledge.base import KnowledgeBase, SigmaRule
+from alert2attack.knowledge.sigma_match import rule_matches
 
 
 def sha256_file(path: Path) -> str:
@@ -44,7 +46,12 @@ def download_and_extract(url: str, expected_sha256: str, dest_dir: Path) -> Path
 
 
 def load_otrf_records(path: Path) -> list[dict[str, Any]]:
-    text = path.read_text(encoding="utf-8", errors="replace")
+    """The recorded events. A .zip is read in memory: unpacked, an antivirus deletes the recorded payloads."""
+    if path.suffix == ".zip":
+        with zipfile.ZipFile(path) as zf:
+            text = zf.read(next(n for n in zf.namelist() if n.endswith(".json"))).decode("utf-8", errors="replace")
+    else:
+        text = path.read_text(encoding="utf-8", errors="replace")
     lines = [line for line in text.splitlines() if line.strip()]
     # OTRF host exports are almost always one JSON object per line.
     if len(lines) > 1:
@@ -113,6 +120,65 @@ def auto_window(
         start = min(e.ts for e in ordered)
         end = max(e.ts for e in ordered)
     return start, end
+
+
+_READS_MEMORY = 0x10  # PROCESS_VM_READ
+
+
+def _reads_memory(access: str | None) -> bool:
+    try:
+        return bool(int(access or "0", 16) & _READS_MEMORY)
+    except ValueError:
+        return False
+
+
+def pick_alert(events: list[Event], techniques: list[str], knowledge: KnowledgeBase) -> tuple[SigmaRule, Event]:
+    """The alert the recorded attack raises: the first event a rule for one of its techniques fires on, else the
+    first any rule fires on. An LSASS handle counts only with the right to read memory; Windows opens the others."""
+    fired: list[tuple[SigmaRule, Event]] = []
+    rules = [rule for slug in knowledge.rule_slugs() if (rule := knowledge.rule(slug)) is not None]
+    for event in sorted(events, key=lambda e: e.ts):
+        if event.kind is EventKind.PROCESS_ACCESS and not _reads_memory(event.details):
+            continue
+        fired += [(rule, event) for rule in rules if rule_matches(rule, event)]
+    if not fired:
+        raise ValueError("no detection rule fires on this recording")
+    return next((hit for hit in fired if set(hit[0].attack_technique_ids) & set(techniques)), fired[0])
+
+
+def box_around(events: list[Event], trigger: Event, max_events: int) -> list[Event]:
+    """The trigger's process tree as an EDR shows it (the processes above it, what it, its children and the
+    other processes of its parent did), then the nearest events in time."""
+    creates: dict[int | None, Event] = {
+        e.pid: e
+        for e in events
+        if e.kind is EventKind.PROCESS_CREATE and e.pid is not None and e.ts <= trigger.ts
+    }
+    above: list[Event] = []
+    started = trigger if trigger.kind is EventKind.PROCESS_CREATE else creates.get(trigger.pid)
+    parent = creates.get(trigger.ppid if started is trigger else trigger.pid)
+    while parent is not None and parent not in above:
+        above.append(parent)
+        parent = creates.get(parent.ppid)
+    launcher = started.ppid if started is not None else None
+    own = {trigger.pid} - {None}
+    for e in sorted(events, key=lambda e: e.ts):
+        sibling = launcher is not None and e.ppid == launcher
+        # Before its own start, the trigger's pid belonged to another process.
+        child = e.ppid in own and (started is not trigger or e.ts >= trigger.ts)
+        if e.kind is EventKind.PROCESS_CREATE and e.pid is not None and (sibling or child):
+            own.add(e.pid)
+    background = {EventKind.IMAGE_LOAD, EventKind.PROCESS_ACCESS}
+
+    def rank(e: Event) -> tuple[int, float]:
+        distance = abs((e.ts - trigger.ts).total_seconds())
+        if e is trigger or e in above or (e.kind is EventKind.PROCESS_CREATE and e.pid in own):
+            return (0, distance)
+        # Some recordings carry no pids: the same program is then the best link there is.
+        same = e.pid in own if trigger.pid is not None else e.image == trigger.image
+        return (1 if same and e.kind not in background else 2, distance)
+
+    return sorted(events, key=rank)[:max_events]
 
 
 def write_scenario_dir(scenario: Scenario, out_dir: Path) -> Path:
@@ -192,11 +258,19 @@ def build_scenario_from_records(
     if not normalized:
         raise ValueError("no supported events after normalization")
     host = choose_host(normalized, preferred_host_substring)
-    if window_start is not None and window_end is not None:
-        start, end = window_start, window_end
+    if window_start is None and (trigger is not None or gold_verdict == "malicious"):
+        on_host = [e for e in normalized if e.host.lower() == host.lower()]
+        if trigger is None:
+            rule, trigger = pick_alert(on_host, techniques or [], KnowledgeBase.load_default())
+            rule_id, rule_title = rule.slug, rule.title
+        boxed = assign_evidence_ids(box_around(on_host, trigger, max_events))
+        start, end = boxed[0].ts, boxed[-1].ts
     else:
-        start, end = auto_window(normalized, host=host, max_events=max_events)
-    boxed = box_events(normalized, host=host, start=start, end=end)
+        if window_start is not None and window_end is not None:
+            start, end = window_start, window_end
+        else:
+            start, end = auto_window(normalized, host=host, max_events=max_events)
+        boxed = box_events(normalized, host=host, start=start, end=end)
     if not boxed:
         raise ValueError("window boxing dropped all events")
     # Dense Sysmon process_access floods can still exceed max_events after time boxing.
@@ -209,25 +283,12 @@ def build_scenario_from_records(
 
     if trigger is not None:
         # Re-resolve trigger after boxing reassigned evidence ids.
-        match = next(
-            (
-                e
-                for e in boxed
-                if e.ts == trigger.ts
-                and e.kind is trigger.kind
-                and e.pid == trigger.pid
-                and (e.image or "") == (trigger.image or "")
-            ),
-            None,
-        )
+        # Every other field counts: one process can write 30 registry keys in a millisecond.
+        same = {"event_id": trigger.event_id}
+        match = next((e for e in boxed if e.model_copy(update=same) == trigger), None)
         chosen = match or pick_trigger(boxed)
     else:
         chosen = pick_trigger(boxed)
-    # Prefer a process_create trigger when the boxed set has one.
-    if chosen.kind is not EventKind.PROCESS_CREATE:
-        proc = next((e for e in boxed if e.kind is EventKind.PROCESS_CREATE), None)
-        if proc is not None and gold_verdict == "malicious":
-            chosen = proc
 
     root_pid, key_pids = _key_pids_for(boxed, chosen)
     tech = techniques if techniques is not None else (["T1059.001"] if gold_verdict == "malicious" else [])

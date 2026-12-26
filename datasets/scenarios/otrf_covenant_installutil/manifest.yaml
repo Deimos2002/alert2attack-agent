@@ -3,16 +3,16 @@ split: dev
 origin: otrf
 description: OTRF-derived boxed case for otrf_covenant_installutil
 window:
-  start: '2020-09-20T01:18:13.287000Z'
-  end: '2020-09-20T01:18:13.397000Z'
+  start: '2020-09-20T01:18:13.397000Z'
+  end: '2020-09-20T01:18:17.054000Z'
 alert:
   alert_id: alr-tallutil
   host: WORKSTATION5.theshire.local
-  fired_at: '2020-09-20T01:18:13.287000Z'
-  rule_id: win_powershell_encoded_command
-  rule_title: Suspicious Encoded PowerShell Command Line
+  fired_at: '2020-09-20T01:18:13.416000Z'
+  rule_id: win_susp_installutil
+  rule_title: InstallUtil Execution
   severity: high
-  trigger_event_id: ev-0023
+  trigger_event_id: ev-0017
 gold:
   verdict: malicious
   techniques:

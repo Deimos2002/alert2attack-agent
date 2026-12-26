@@ -1,0 +1,23 @@
+title: Process Created Through WMIC
+slug: win_susp_wmic_process_create
+status: experimental
+description: >
+  Detects wmic.exe asking a local or remote host to create a process. Remote administration tools do the same.
+references:
+  - https://github.com/SigmaHQ/sigma
+  - https://attack.mitre.org/techniques/T1047/
+tags:
+  - attack.execution
+  - attack.t1047
+level: medium
+falsepositives:
+  - Remote administration and software deployment
+detection:
+  selection:
+    Image|endswith:
+      - '\wmic.exe'
+    CommandLine|contains|all:
+      - 'process'
+      - 'call'
+      - 'create'
+  condition: selection

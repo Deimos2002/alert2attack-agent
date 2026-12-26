@@ -1,0 +1,21 @@
+title: Active Directory Enumeration Tool
+slug: win_susp_ad_recon_tool
+status: experimental
+description: >
+  Detects common tools that list users, groups, permissions and trusts of a domain. Security teams run them as well.
+references:
+  - https://github.com/SigmaHQ/sigma
+  - https://attack.mitre.org/techniques/T1087/002/
+tags:
+  - attack.discovery
+  - attack.t1087.002
+level: high
+falsepositives:
+  - Authorised security assessments
+detection:
+  selection:
+    Image|endswith:
+      - '\SharpView.exe'
+      - '\SharpHound.exe'
+      - '\AdFind.exe'
+  condition: selection

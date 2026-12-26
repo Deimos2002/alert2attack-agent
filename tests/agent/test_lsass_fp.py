@@ -209,8 +209,7 @@ def test_catalog_likely_benign_lsass_alerts_have_no_dump_corroboration() -> None
             assert dump is True
             dumpert_ok = True
         if scenario.scenario_id == "otrf_empire_mimikatz_logonpasswords":
-            assert dump is False
-            assert soft is True
+            assert dump is True  # powershell.exe opens LSASS with the right to read its memory
             assert is_lsass_fp_window(scenario.alert, scenario.events) is False
             logonpasswords_ok = True
     assert benign
@@ -320,8 +319,7 @@ def test_undecodable_enc_plus_whoami_still_skips() -> None:
 
 def test_logonpasswords_boxed_events_skip_ceiling() -> None:
     scenario = load_scenario(SCENARIOS_ROOT / "otrf_empire_mimikatz_logonpasswords")
-    assert has_lsass_dump_corroboration(scenario.events) is False
-    assert has_lsass_soft_dump_adjacent_corroboration(scenario.events) is True
+    assert has_lsass_dump_corroboration(scenario.events) is True
     assert is_lsass_fp_window(scenario.alert, scenario.events) is False
     out = apply_lsass_fp_ceiling(_cf(), scenario.events, scenario.alert)
     assert out.verdict is Verdict.MALICIOUS
