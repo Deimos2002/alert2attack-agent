@@ -110,7 +110,7 @@ class Scenario(BaseModel):
 def read_manifest(path: Path) -> dict[str, Any]:
     """Parse ``manifest.yaml`` without touching ``events.jsonl``.
 
-    The console renders a queue of all 33 scenarios and needs only alert metadata,
+    The console renders a queue of all 34 scenarios and needs only alert metadata,
     so it must not pay to parse and validate every event in every scenario.
     """
     manifest = yaml.safe_load(_read_utf8(path / "manifest.yaml"))

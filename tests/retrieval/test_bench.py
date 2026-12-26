@@ -93,7 +93,7 @@ def test_load_dev_cases_never_parses_a_test_scenario(monkeypatch: pytest.MonkeyP
 
 
 def test_the_vendored_corpus_is_refused_as_a_benchmark(tmp_path: Path) -> None:
-    """Its 30 techniques were chosen around the answer key."""
+    """Its 33 techniques were chosen around the answer key."""
     retriever = Retriever(build_corpus(catalog=tmp_path / "none.json"))
     with pytest.raises(ValueError, match="chosen around the answer key"):
         evaluate([_case("x", ["T1003.001"], "lsass")], retriever)

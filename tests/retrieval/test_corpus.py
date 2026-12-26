@@ -119,7 +119,7 @@ def test_without_a_catalog_the_corpus_falls_back_and_says_so(tmp_path: Path) -> 
 
 
 def test_the_fallback_is_flagged_so_it_cannot_pass_as_the_real_thing() -> None:
-    """The 30 vendored techniques were chosen around the answer key."""
+    """The 33 vendored techniques were chosen around the answer key."""
     assert build_corpus(catalog=Path("nowhere.json")).source != "catalog:attack_catalog.json"
 
 
