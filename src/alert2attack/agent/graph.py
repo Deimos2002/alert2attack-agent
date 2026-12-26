@@ -149,6 +149,7 @@ class InvestigationGraph:
     ) -> None:
         self.llm = llm
         self.read_window = read_window
+        self.whole_window = False  # set once the first page turns out to be the whole case
         # Only the API's guided re-run sets this; eval never does, so measured runs are unchanged.
         self.guidance = (guidance or "").strip() or None
         # None keeps the graph the frozen OTRF rows were measured on: no ground step.
@@ -219,7 +220,7 @@ class InvestigationGraph:
             self._call_tool("lookup_attack_technique", {"technique_id": technique_id})
         page = self._call_tool("search_events", {"limit": MAX_PAGE})
         events = event_lines(page.data["events"]) if page is not None and page.ok else ""
-        whole = page is not None and page.ok and not page.truncated
+        self.whole_window = whole = page is not None and page.ok and not page.truncated
         self.trace.add_note(f"read_window: {'whole window' if whole else 'first page'} in one read")
         return {
             "plan": "Page through the remaining events with search_events, then write."
@@ -472,8 +473,10 @@ class InvestigationGraph:
             effect=f"dropped {dropped} persistence item(s) resting on BAM/UserAssist writes" if dropped else None,
         )
         reasons: list[str] = []
+        # The floor corrects a writer that saw a few events of the case. One that read them all keeps its verdict.
+        read_all = self.whole_window
         floored = self._lever(
-            "verdict_floor", filtered, apply_verdict_floor(filtered, self.ctx.knowledge)
+            "verdict_floor", filtered, filtered if read_all else apply_verdict_floor(filtered, self.ctx.knowledge)
         )
         if floored.verdict is not filtered.verdict:
             reasons.append(floor_reason(floored, self.ctx.knowledge))

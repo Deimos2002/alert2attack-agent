@@ -73,6 +73,20 @@ def test_a_case_closed_as_benign_claims_no_attack_and_says_what_to_do(downloader
     assert "monitor" in [a.action.value for a in case_file.next_actions]
 
 
+def test_a_suspicion_formed_on_the_whole_case_is_not_raised_by_the_floor(downloader_scenario: Scenario) -> None:
+    """The floor was made for a model that saw a tenth of the case. Here it turned a false alarm into an attack."""
+    trigger = downloader_scenario.alert.trigger_event_id
+    draft = json.loads(_casefile(trigger).content or "") | {
+        "verdict": "suspicious",
+        "techniques": [{"technique_id": "T1027", "evidence": [trigger, "attack-T1027"], "note": ""}],
+    }
+    plain = {"command_line": "powershell.exe", "parent_command_line": "explorer.exe"}
+    quiet = downloader_scenario.model_copy(
+        update={"events": [e.model_copy(update=plain) for e in downloader_scenario.events]}
+    )
+    assert _run(quiet, [ChatResponse(content=json.dumps(draft))]).case_file.verdict.value == "suspicious"
+
+
 def test_a_window_larger_than_a_page_still_gets_the_tool_loop(downloader_scenario: Scenario) -> None:
     last = downloader_scenario.events[-1]
     extra = [last.model_copy(update={"event_id": f"ev-{n:04d}"}) for n in range(5000, 5000 + MAX_PAGE)]

@@ -38,10 +38,12 @@ Verdict
 - malicious: the events show an attacker technique at work, such as a script or download run through a
   system binary, credential dumping, tampering with audit or security settings, or persistence that
   runs attacker code. One clear command line is enough.
-- suspicious: a specific event is unusual for an attacker reason, but the technique itself is not shown.
-- likely_benign: every event is ordinary system or application activity, such as a service opening a
-  handle to LSASS without a memory read or a dump tool. Never when an event shows an attacker technique:
-  a missed attack is the worst mistake.
+- likely_benign: Windows or an installed product doing its own work, such as a service opening a handle
+  to LSASS without a memory read or a dump tool. Most alerts are this. Ask who started the trigger, what
+  it was told to run and what an attacker would gain. When the answers are ordinary and no other event
+  shows an attacker, choose this. That a program can be abused is not evidence that it was. Never when
+  an event shows an attacker technique: a missed attack is the worst mistake.
+- suspicious: a specific event has no ordinary explanation, but the technique itself is not shown.
 - not_enough_evidence: too little was recorded to tell.
 
 Fields
