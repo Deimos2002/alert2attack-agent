@@ -143,6 +143,8 @@ class ScriptedChat:
         return self._responses.pop(0)
 
 
+# About three times the longest case file measured, reasoning included: ends a model that repeats itself.
+_JSON_TOKENS = 6000
 _REASONING_MODEL = re.compile(r"^(gpt-5|o\d)")
 
 
@@ -194,6 +196,7 @@ class OpenAICompatibleChat:
                 kwargs["tool_choice"] = tool_choice
         if json_object:
             kwargs["response_format"] = {"type": "json_object"}
+            kwargs["max_completion_tokens"] = _JSON_TOKENS
         completion = self._client.chat.completions.create(**kwargs)
         msg = completion.choices[0].message
         return ChatResponse(

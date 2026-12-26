@@ -70,7 +70,7 @@ datasets:
   - T1059.001
   - T1071.001
   preferred_host_substring: WORKSTATION
-  notes: psh_powershell_httplistener.zip
+  notes: psh_powershell_httplistener.zip; no case is built from it, because no rule here fires on the recording
 - id: cmd_userinitmprlogonscript_batch
   url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/persistence/host/cmd_userinitmprlogonscript_batch.zip
   sha256: 53a01d6976b7567a2464628d850c51cc48b1a91a932cd2b0e110a510bcedf858

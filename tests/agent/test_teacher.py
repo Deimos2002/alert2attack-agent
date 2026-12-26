@@ -59,3 +59,5 @@ def test_json_is_enforced_only_when_asked_for(monkeypatch: pytest.MonkeyPatch) -
     chat.complete([ChatMessage(role="user", content="write JSON")], json_object=True)
     assert "response_format" not in sent[0]
     assert sent[1]["response_format"] == {"type": "json_object"}
+    # The local 7B once repeated itself inside a string for 7,000 tokens and would not have stopped.
+    assert sent[1]["max_completion_tokens"] == 6000 and "max_completion_tokens" not in sent[0]

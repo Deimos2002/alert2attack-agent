@@ -560,7 +560,8 @@ class InvestigationGraph:
                     first_exc = exc
                     self.trace.add_note(f"write: sent back, {str(exc)[:200]!r}")
                     retry_messages = messages + [
-                        ChatMessage(role="assistant", content=attempt_raw),
+                        # Twice a long case file: a runaway answer must not fill the context of its own correction.
+                        ChatMessage(role="assistant", content=attempt_raw[:10_000]),
                         ChatMessage(
                             role="user",
                             content=(
