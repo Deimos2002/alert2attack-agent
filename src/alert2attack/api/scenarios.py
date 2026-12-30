@@ -18,7 +18,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from alert2attack.domain.alert import Alert, Severity
-from alert2attack.domain.events import Event
+from alert2attack.domain.events import Event, EventKind
 from alert2attack.domain.scenario import (
     SCENARIOS_ROOT,
     Scenario,
@@ -51,6 +51,8 @@ class ScenarioSummary(BaseModel):
     rule_title: str
     severity: Severity
     fired_at: datetime
+    # What raised the alert: the command line, or who touched what. Alert titles repeat; these do not.
+    trigger: str = ""
 
 
 class ScenarioDetail(ScenarioSummary):
@@ -76,7 +78,22 @@ class ScenarioNotFound(KeyError):
     pass
 
 
-def _summary_from_manifest(manifest: dict[str, Any]) -> ScenarioSummary:
+def _base(path: str | None) -> str:
+    return (path or "").rsplit("\\", 1)[-1] or "An unnamed process"
+
+
+def _trigger_line(event: Event) -> str:
+    if event.kind is EventKind.PROCESS_CREATE:
+        return (event.command_line or _base(event.image)).strip()[:300]
+    if event.kind is EventKind.PROCESS_ACCESS:
+        return f"{_base(event.image)} opened {_base(event.target_image)}"
+    if event.kind is EventKind.REGISTRY_SET:
+        return f"{_base(event.image)} set {event.target_path}"[:300]
+    what = event.target_path or event.dest_ip or ""
+    return f"{_base(event.image)}: {event.kind.value.replace('_', ' ')} {what}".strip()
+
+
+def _summary_from_manifest(manifest: dict[str, Any], root: Path) -> ScenarioSummary:
     # Validating through Alert rather than reading raw keys keeps the timestamp
     # normalisation (and the UTC requirement) in one place.
     alert = Alert.model_validate(manifest["alert"])
@@ -91,20 +108,25 @@ def _summary_from_manifest(manifest: dict[str, Any]) -> ScenarioSummary:
         rule_title=alert.rule_title,
         severity=alert.severity,
         fired_at=alert.fired_at,
+        trigger=next(
+            _trigger_line(e)
+            for e in public_scenario(manifest["scenario_id"], root).events
+            if e.event_id == alert.trigger_event_id
+        ),
     )
 
 
 def list_summaries(root: Path = SCENARIOS_ROOT) -> list[ScenarioSummary]:
     """Queue rows for every committed scenario, newest alert first.
 
-    Reads manifests only. A scenario whose manifest is unreadable or malformed is
+    A scenario whose manifest is unreadable or malformed is
     skipped rather than failing the whole queue — one bad directory should not
     take the console down.
     """
     summaries: list[ScenarioSummary] = []
     for scenario_dir in iter_scenario_dirs(root):
         try:
-            summaries.append(_summary_from_manifest(read_manifest(scenario_dir)))
+            summaries.append(_summary_from_manifest(read_manifest(scenario_dir), root))
         except (OSError, ValueError, KeyError):
             continue
     return sorted(summaries, key=lambda s: (s.fired_at, s.scenario_id), reverse=True)
@@ -125,7 +147,7 @@ def public_scenario(scenario_id: str, root: Path = SCENARIOS_ROOT) -> Scenario:
 
 def detail(scenario_id: str, root: Path = SCENARIOS_ROOT) -> ScenarioDetail:
     scenario = public_scenario(scenario_id, root)
-    summary = _summary_from_manifest(read_manifest(root / scenario_id))
+    summary = _summary_from_manifest(read_manifest(root / scenario_id), root)
     return ScenarioDetail(
         **summary.model_dump(),
         window_start=scenario.window.start,

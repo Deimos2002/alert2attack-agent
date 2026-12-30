@@ -28,10 +28,6 @@ _DUMP_MARKERS = re.compile(
 _HEX_ACCESS = re.compile(r"^(?:0x)?[0-9a-fA-F]+$")
 _CONTAINMENT = frozenset({NextAction.ISOLATE_HOST, NextAction.KILL_PROCESS})
 
-CEILING_NOTE = (
-    "LSASS-access alert lacks dump-tool or PROCESS_VM_READ corroboration; "
-    "treat as a limited-rights false positive (likely_benign)."
-)
 _MONITOR_RATIONALE = "Continue monitoring; the recorded events show no attacker activity."
 
 
@@ -73,6 +69,39 @@ def has_lsass_dump_corroboration(events: Sequence[Event]) -> bool:
         if mask is not None and mask & PROCESS_VM_READ:
             return True
     return False
+
+
+# Query, synchronise and read-control. Anything else can read, write or run code in LSASS, or copy it.
+_HARMLESS_RIGHTS = 0x1000 | 0x400 | 0x100000 | 0x20000
+_INSTALLED = re.compile(r"^c:\\(?:windows\\(?!temp\\|tasks\\)|program files)", re.IGNORECASE)
+_OUTSIDE = re.compile(r"https?:|\\\\[^\\\s]+\\", re.IGNORECASE)
+
+
+def only_queried(trigger: Event, events: Sequence[Event]) -> bool:
+    """Whether the recorded rights prove that LSASS was not touched, in a window where nothing else looks wrong.
+
+    Missing rights prove nothing, and neither does a harmless handle beside a command that reaches outside the host.
+    """
+    masks = [
+        _access_mask(e.details)
+        for e in events
+        if e.kind is EventKind.PROCESS_ACCESS and (e.target_image or "").lower().endswith("\\lsass.exe")
+    ]
+    return (
+        bool(masks)
+        and all(mask and not mask & ~_HARMLESS_RIGHTS for mask in masks)
+        and _INSTALLED.match(trigger.image or "") is not None
+        and not any(_OUTSIDE.search(e.command_line or "") for e in events)
+    )
+
+
+def dump_signs(events: Sequence[Event], reader: int | None) -> bool:
+    """Whether a known dump tool ran, or the program that read LSASS also wrote a dump."""
+    return any(
+        _DUMP_MARKERS.search(_blob(e))
+        or (e.kind is EventKind.FILE_CREATE and e.pid == reader and (e.target_path or "").lower().endswith(".dmp"))
+        for e in events
+    )
 
 
 def _powershellish(text: str | None) -> bool:
@@ -163,8 +192,4 @@ def apply_lsass_fp_ceiling(
 ) -> CaseFile:
     if not is_lsass_fp_window(alert, events):
         return case_file
-    questions = list(case_file.open_questions)
-    if CEILING_NOTE not in questions:
-        questions.append(CEILING_NOTE)
-    benign = {"verdict": Verdict.LIKELY_BENIGN, "open_questions": questions}
-    return close_as_benign(case_file.model_copy(update=benign), alert)
+    return close_as_benign(case_file.model_copy(update={"verdict": Verdict.LIKELY_BENIGN}), alert)

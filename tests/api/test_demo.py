@@ -1,5 +1,6 @@
 """What a public demo needs from the API: a cap on live runs, and the console served alongside."""
 
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -152,13 +153,18 @@ def test_a_recorded_run_that_did_not_finish_is_refused(tmp_path: Path) -> None:
         load_recorded_runs(InMemoryJobStore(), bad)
 
 
-def test_recorded_runs_are_clean_utf8_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_recorded_runs_are_clean_utf8_end_to_end(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The review saw "high" + U+00E2 U+20AC U+2018 + "access" where the recording held U+2011."""
     if not RECORDED.exists():
         pytest.skip("recorded runs not on disk (antivirus quarantine on Windows); CI runs this")
     text = RECORDED.read_text(encoding="utf-8")
     assert not has_mojibake(text)
-    monkeypatch.setenv("ALERT2ATTACK_RECORDED_RUNS", str(RECORDED))
+    runs = json.loads(text)
+    runs[0]["result"]["case_file"]["summary"] += " high\u2011access \u2192 \u2026"  # the shipped runs are plain ASCII
+    text = json.dumps(runs, ensure_ascii=False)
+    recording = tmp_path / "runs.json"
+    recording.write_text(text, encoding="utf-8")
+    monkeypatch.setenv("ALERT2ATTACK_RECORDED_RUNS", str(recording))
     resp = TestClient(create_app()).get("/investigations")
     body = resp.content.decode("utf-8")
     assert not has_mojibake(body)

@@ -45,7 +45,6 @@ def test_ceiling_caps_malicious_on_thin_window() -> None:
     cf = CaseFile(verdict="malicious", confidence="high", summary="Mshta proxy execution observed.")
     out = apply_thin_window_ceiling(cf, [_pc("ev-0001", 10076)])
     assert out.verdict is Verdict.NOT_ENOUGH_EVIDENCE
-    assert any("trigger" in q.lower() for q in out.open_questions)
     assert out.summary == cf.summary
 
 

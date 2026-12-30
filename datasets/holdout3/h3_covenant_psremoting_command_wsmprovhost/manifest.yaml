@@ -1,0 +1,38 @@
+scenario_id: h3_covenant_psremoting_command_wsmprovhost
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h3_covenant_psremoting_command_wsmprovhost
+window:
+  start: '2020-08-06T15:56:14.154000Z'
+  end: '2020-08-06T15:56:34.772000Z'
+alert:
+  alert_id: alr-provhost
+  host: WORKSTATION6.theshire.local
+  fired_at: '2020-08-06T15:56:25.915000Z'
+  rule_id: win_susp_lsass_access
+  rule_title: Suspicious LSASS Access
+  severity: high
+  trigger_event_id: ev-0021
+gold:
+  verdict: malicious
+  techniques:
+  - T1021.006
+  root_pid: 1280
+  key_pids:
+  - 1280
+  - 1280
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h3_covenant_psremoting_command_wsmprovhost
+    on WORKSTATION6.theshire.local: trigger ev-0021 image=C:\windows\system32\wsmprovhost.exe
+    pid=1280.'
+provenance:
+  catalog_id: covenant_psremoting_command
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/lateral_movement/host/covenant_psremoting_command.zip
+  source_sha256: 4a2e0f9688c87a90b17b608ff38fb2230ceb7305ea0368703dcfe53269e3f096

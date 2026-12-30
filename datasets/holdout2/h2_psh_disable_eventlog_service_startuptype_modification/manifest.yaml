@@ -1,0 +1,38 @@
+scenario_id: h2_psh_disable_eventlog_service_startuptype_modification
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_psh_disable_eventlog_service_startuptype_modification
+window:
+  start: '2022-08-04T15:37:01.221000Z'
+  end: '2022-08-04T15:37:05.212000Z'
+alert:
+  alert_id: alr-fication
+  host: Pedro01
+  fired_at: '2022-08-04T15:37:04.864000Z'
+  rule_id: win_eventlog_service_start_changed
+  rule_title: EventLog Service Start Type Changed
+  severity: high
+  trigger_event_id: ev-0003
+gold:
+  verdict: malicious
+  techniques:
+  - T1562.002
+  root_pid: 596
+  key_pids:
+  - 596
+  - 596
+  - 2192
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_psh_disable_eventlog_service_startuptype_modification
+    on Pedro01: trigger ev-0003 image=C:\Windows\system32\services.exe pid=596.'
+provenance:
+  catalog_id: psh_disable_eventlog_service_startuptype_modification
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/defense_evasion/host/psh_disable_eventlog_service_startuptype_modification.zip
+  source_sha256: aaf99c001735e37dcf64206d369114087f0bd239f9d5c477a44f6d0d4cbce85a

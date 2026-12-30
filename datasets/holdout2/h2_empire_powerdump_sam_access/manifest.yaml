@@ -1,0 +1,38 @@
+scenario_id: h2_empire_powerdump_sam_access
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_empire_powerdump_sam_access
+window:
+  start: '2020-09-22T08:22:43.460000Z'
+  end: '2020-09-22T08:22:43.553000Z'
+alert:
+  alert_id: alr-m_access
+  host: WORKSTATION5.theshire.local
+  fired_at: '2020-09-22T08:22:43.507000Z'
+  rule_id: win_susp_lsass_access
+  rule_title: Suspicious LSASS Access
+  severity: high
+  trigger_event_id: ev-0012
+gold:
+  verdict: malicious
+  techniques:
+  - T1003.002
+  root_pid: 5972
+  key_pids:
+  - 5972
+  - 5972
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_empire_powerdump_sam_access
+    on WORKSTATION5.theshire.local: trigger ev-0012 image=C:\windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    pid=5972.'
+provenance:
+  catalog_id: empire_powerdump_sam_access
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/credential_access/host/empire_powerdump_sam_access.zip
+  source_sha256: 44fdafcbd7393d71936a4b81838b99bea19bfe12b0c2abdf1cd62dda14e4ce09

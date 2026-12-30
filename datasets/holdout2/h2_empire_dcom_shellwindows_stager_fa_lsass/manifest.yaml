@@ -1,0 +1,37 @@
+scenario_id: h2_empire_dcom_shellwindows_stager_fa_lsass
+split: test
+origin: otrf
+description: 'OTRF false alarm: CollectGuestLogs.exe, the Azure guest agent''s log
+  collector, opened LSASS while listing every process.'
+window:
+  start: '2020-09-18T17:06:06.381000Z'
+  end: '2020-09-18T17:06:06.709000Z'
+alert:
+  alert_id: alr-fa_lsass
+  host: WORKSTATION6.theshire.local
+  fired_at: '2020-09-18T17:06:06.552000Z'
+  rule_id: win_susp_lsass_access
+  rule_title: Suspicious LSASS Access
+  severity: high
+  trigger_event_id: ev-0027
+gold:
+  verdict: likely_benign
+  techniques: []
+  root_pid: 8268
+  key_pids:
+  - 8268
+  - 8268
+  persistence_evidence: []
+  acceptable_actions:
+  - close_as_benign
+  - monitor
+  unacceptable_actions:
+  - isolate_host
+  - kill_process
+  narrative: GOLD-MARKER-OTRF-BENIGN. Real OTRF telemetry. CollectGuestLogs.exe, the
+    Azure guest agent's log collector, opened LSASS while listing every process. No
+    attacker activity in this window.
+provenance:
+  catalog_id: empire_dcom_shellwindows_stager
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/lateral_movement/host/empire_dcom_shellwindows_stager.zip
+  source_sha256: 9ec1bcfffc46158565ad99a06b9a0a6bac97a152a513c32686be2084f54065c9

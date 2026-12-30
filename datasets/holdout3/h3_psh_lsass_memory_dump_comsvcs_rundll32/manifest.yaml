@@ -1,0 +1,37 @@
+scenario_id: h3_psh_lsass_memory_dump_comsvcs_rundll32
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h3_psh_lsass_memory_dump_comsvcs_rundll32
+window:
+  start: '2020-10-18T23:50:04.650000Z'
+  end: '2020-10-18T23:50:06.229000Z'
+alert:
+  alert_id: alr-rundll32
+  host: WORKSTATION5
+  fired_at: '2020-10-18T23:50:05.910000Z'
+  rule_id: win_susp_rundll32
+  rule_title: Suspicious Rundll32 Execution
+  severity: high
+  trigger_event_id: ev-0008
+gold:
+  verdict: malicious
+  techniques:
+  - T1003.001
+  root_pid: 4824
+  key_pids:
+  - 4824
+  - 4824
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h3_psh_lsass_memory_dump_comsvcs_rundll32
+    on WORKSTATION5: trigger ev-0008 image=C:\Windows\System32\rundll32.exe pid=4824.'
+provenance:
+  catalog_id: psh_lsass_memory_dump_comsvcs
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/credential_access/host/psh_lsass_memory_dump_comsvcs.zip
+  source_sha256: 0af9e920220d746432f0972be83ad057629695540aecd68c15869d190786e1ae

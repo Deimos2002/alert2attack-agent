@@ -1,0 +1,37 @@
+scenario_id: h2_reg_disable_eventlog_service_startuptype_modification_via_registry
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_reg_disable_eventlog_service_startuptype_modification_via_registry
+window:
+  start: '2022-08-03T06:27:25.962000Z'
+  end: '2022-08-04T14:51:06.698000Z'
+alert:
+  alert_id: alr-registry
+  host: Pedro01
+  fired_at: '2022-08-04T14:51:04.726000Z'
+  rule_id: win_eventlog_service_start_changed
+  rule_title: EventLog Service Start Type Changed
+  severity: high
+  trigger_event_id: ev-0014
+gold:
+  verdict: malicious
+  techniques:
+  - T1562.002
+  root_pid: 7836
+  key_pids:
+  - 7836
+  - 7836
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_reg_disable_eventlog_service_startuptype_modification_via_registry
+    on Pedro01: trigger ev-0014 image=C:\Users\IT01-Pedro\Downloads\payload.exe pid=7836.'
+provenance:
+  catalog_id: reg_disable_eventlog_service_startuptype_modification_via_registry
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/defense_evasion/host/reg_disable_eventlog_service_startuptype_modification_via_registry.zip
+  source_sha256: d79d5a13fbb1e7957d748955a1be5c68294e58d322b76e41393d6987fe769656

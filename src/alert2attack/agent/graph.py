@@ -24,7 +24,8 @@ from alert2attack.agent.budget import Budget
 from alert2attack.agent.decoded_payload import apply_decoded_payload, decoded_in_ledger
 from alert2attack.agent.jsonutil import parse_case_file
 from alert2attack.agent.llm import ChatMessage, ChatModel, ChatResponse, ToolCallRequest
-from alert2attack.agent.lsass_fp import apply_lsass_fp_ceiling, close_as_benign
+from alert2attack.agent.lsass_fp import apply_lsass_fp_ceiling, close_as_benign, is_lsass_fp_window, only_queried
+from alert2attack.agent.next_steps import next_steps
 from alert2attack.agent.progress import ProgressEmitter
 from alert2attack.agent.prompts import (
     CASEFILE_JSON_SCHEMA_HINT,
@@ -46,14 +47,25 @@ from alert2attack.agent.trace import Trace, llm_call_record
 from alert2attack.agent.verdict_floor import apply_verdict_floor, floor_reason
 from alert2attack.agent.verdict_summary import VERDICT_LABEL, reconcile_summary
 from alert2attack.agent.window_read import (
-    WINDOW_GROUND_K,
-    WINDOW_REVIEW,
     WINDOW_SYSTEM,
+    answer_schema,
     event_lines,
-    search_order,
+    event_sentence,
+    expand,
+    facts_only,
+    shown_techniques,
     window_user,
 )
-from alert2attack.domain.casefile import ActionRecommendation, CaseFile, Claim, NextAction, Scope, Verdict
+from alert2attack.domain.casefile import (
+    ActionRecommendation,
+    CaseFile,
+    Claim,
+    NextAction,
+    Scope,
+    TimelineEntry,
+    Verdict,
+    clip_summary_sentences,
+)
 from alert2attack.domain.events import Event
 from alert2attack.domain.evidence import technique_evidence_id
 from alert2attack.domain.scope import hydrate_involved_pids
@@ -175,7 +187,7 @@ class InvestigationGraph:
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
-        json_object: bool = False,
+        json_object: bool | dict[str, Any] = False,
     ) -> ChatResponse:
         if not self.budget.consume_llm():
             self.trace.add_note(f"{role}: llm budget exhausted")
@@ -218,7 +230,7 @@ class InvestigationGraph:
         self.progress.phase("investigate")
         alert = self.ctx.store.get_alert(self.ctx.case_id)
         rule = self._call_tool("lookup_sigma_rule", {"rule_id": alert.rule_id})
-        for technique_id in rule.data["attack_technique_ids"] if rule is not None and rule.ok else []:
+        for technique_id in self._techniques():
             self._call_tool("lookup_attack_technique", {"technique_id": technique_id})
         page = self._call_tool("search_events", {"limit": MAX_PAGE})
         events = event_lines(page.data["events"]) if page is not None and page.ok else ""
@@ -393,18 +405,15 @@ class InvestigationGraph:
         The lookups go through the tool registry, so each one lands in the ledger,
         the trace and the progress stream like a call the model made itself.
         """
-        if self.retriever is None:
+        if self.retriever is None or self.read_window:  # there, the process chain names the techniques
             return {}
         self.progress.phase("ground")
         ledger = self.ctx.ledger.ids()
         alert = self.ctx.store.get_alert(self.ctx.case_id)
         fetched = [e for e in self._boxed_events() if e.event_id in ledger]
-        if self.read_window:
-            fetched = search_order(fetched, alert.trigger_event_id)
         query = grounding_query(alert.rule_title, self.ctx.knowledge.rule(alert.rule_id), fetched)
-        k = WINDOW_GROUND_K if self.read_window else GROUND_K
         found: list[str] = []
-        for technique_id in propose_techniques(self.retriever, self.ctx.knowledge, query, k=k):
+        for technique_id in propose_techniques(self.retriever, self.ctx.knowledge, query, k=GROUND_K):
             if technique_evidence_id(technique_id) in ledger:
                 continue
             result = self._call_tool("lookup_attack_technique", {"technique_id": technique_id})
@@ -414,7 +423,7 @@ class InvestigationGraph:
                 tactics = ", ".join(result.data.get("tactics") or [])
                 found.append(f"{technique_id} {result.data.get('name', '')} ({tactics})")
         self.trace.add_note(f"ground: proposed {len(found)} technique(s)")
-        if not found or self.read_window:  # the window prompt lists the candidates itself
+        if not found:
             return {}
         summary = (
             "ground: ATT&CK techniques matched by search over the fetched evidence "
@@ -486,11 +495,14 @@ class InvestigationGraph:
             "thin_window", floored, apply_thin_window_ceiling(floored, events)
         )
         if capped.verdict is not floored.verdict:
-            reasons = ["the boxed window holds only the trigger process, so the attack chain cannot be seen"]
+            reasons = ["only the start of the process was recorded, so there is no way to see what it did next"]
         alert = self.ctx.store.get_alert(self.ctx.case_id)
-        ceiled = self._lever("lsass_fp", capped, apply_lsass_fp_ceiling(capped, events, alert))
+        lsass = apply_lsass_fp_ceiling(capped, events, alert)
+        if self.read_window and not only_queried(self._trigger(), events):
+            lsass = capped
+        ceiled = self._lever("lsass_fp", capped, lsass)
         if ceiled.verdict is not capped.verdict:
-            reasons = ["the LSASS access has no dump tool or memory-read access behind it"]
+            reasons = ["nothing read the memory of LSASS and no dump tool ran"]
         decoded = decoded_in_ledger(self.ctx.ledger.ids(), self.ctx.store, self.ctx.case_id)
         lifted, decoded_reason = apply_decoded_payload(ceiled, decoded)
         lifted = self._lever("decoded_payload", ceiled, lifted)
@@ -500,25 +512,79 @@ class InvestigationGraph:
             lifted = close_as_benign(lifted, alert)
         if lifted.verdict is not written:
             self.trace.add_note(f"verdict: written {written.value}, final {VERDICT_LABEL[lifted.verdict]}")
+        if self.read_window:
+            if reasons:
+                reason = f"{'; '.join(reasons)}."
+                # Beside a decoded script the recorded trigger says more than the model did, and it cannot be wrong.
+                rest = event_sentence(self._trigger()) if decoded_reason else facts_only(lifted.summary)
+                parts = [reason[0].upper() + reason[1:], rest]
+                if not decoded_reason:
+                    parts.reverse()  # a rule that stepped back explains itself after the facts
+                summary = clip_summary_sentences(" ".join(p for p in parts if p))
+                lifted = lifted.model_copy(update={"summary": summary})
+            return next_steps(lifted, alert, events, [d for _, d in decoded])
         reconciled = reconcile_summary(lifted, reasons, decoded=bool(decoded))
         by_id = {e.event_id: e for e in events}
         return rewrite_actions(reconciled, alert, by_id, [d for _, d in decoded])
 
-    def _second_look(self, messages: list[ChatMessage], raw: str, case_file: CaseFile) -> CaseFile:
-        """An answer the model is not sure of goes back once with the definitions. Anything unusable keeps the first."""
-        if not self.read_window or case_file.confidence == "high":
-            return case_file
-        review = [ChatMessage(role="assistant", content=raw), ChatMessage(role="user", content=WINDOW_REVIEW)]
-        answer = self._llm("review", messages + review, json_object=True).content or ""
-        try:
-            second = parse_case_file(answer)
-        except Exception:  # noqa: BLE001  {"keep": true}, an empty answer or a spent budget
-            return case_file
-        self.trace.add_note(f"review: {case_file.verdict} -> {second.verdict}")
-        return second
+    def _parse(self, raw: str, *, drop_bad_items: bool = False) -> CaseFile:
+        if not self.read_window:
+            return parse_case_file(raw, drop_bad_items=drop_bad_items)
+        ledger = self.ctx.ledger.ids()
+        techniques = {t: e for t, e in self._techniques().items() if technique_evidence_id(t) in ledger}
+        events = self._boxed_events()  # the checks see what the model may not have fetched; it still cannot be cited
+        case_file = parse_case_file(
+            raw,
+            drop_bad_items=drop_bad_items,
+            expand=lambda answer: expand(answer, events, self._trigger(), techniques, ledger),
+        )
+        known = {t.technique_id: self.ctx.knowledge.technique(t.technique_id) for t in case_file.techniques}
+        named = [
+            t.model_copy(update={"note": f"{t.technique_id} {found.name}"})
+            if (found := known[t.technique_id]) and not t.note
+            else t
+            for t in case_file.techniques
+        ]
+        return case_file.model_copy(update={"techniques": named})
+
+    def _trigger(self) -> Event:
+        trigger = self.ctx.store.get_event(self.ctx.case_id, self._alert_trigger_id())
+        assert trigger is not None  # the store refuses a case whose alert names no event
+        return trigger
+
+    def _alert_trigger_id(self) -> str:
+        return self.ctx.store.get_alert(self.ctx.case_id).trigger_event_id
+
+    def _techniques(self) -> dict[str, str]:
+        rule = self.ctx.knowledge.rule(self.ctx.store.get_alert(self.ctx.case_id).rule_id)
+        return shown_techniques(self._trigger(), self._boxed_events(), rule.attack_technique_ids if rule else [])
+
+    def _closed_by_rule(self) -> CaseFile | None:
+        """An LSASS alert where nothing could read LSASS is benign whatever the model says, so it is not asked."""
+        alert = self.ctx.store.get_alert(self.ctx.case_id)
+        events = self._boxed_events()
+        decoded = decoded_in_ledger(self.ctx.ledger.ids(), self.ctx.store, self.ctx.case_id)
+        hidden = any(i.high_severity for _, d in decoded for i in d.indicators)
+        if not self.whole_window or hidden or not is_lsass_fp_window(alert, events):
+            return None
+        trigger = self._trigger()
+        if not only_queried(trigger, events):
+            return None
+        name = (trigger.image or "A program").rsplit("\\", 1)[-1]
+        fact = f"{name} opened LSASS, the process that holds passwords, but without the right to read its memory."
+        self.trace.add_note("write: closed by the LSASS rule, no model call")
+        return CaseFile(
+            verdict=Verdict.LIKELY_BENIGN,
+            confidence="high",
+            summary=f"{fact} No dump tool ran and no other program read it. Windows services do this all the time.",
+            timeline=[TimelineEntry(ts=f"{trigger.ts:%Y-%m-%dT%H:%M:%S.%fZ}", text=fact, evidence=[trigger.event_id])],
+        )
 
     def write_node(self, state: GraphState) -> GraphState:
         self.progress.phase("write")
+        closed = self._closed_by_rule() if self.read_window else None
+        if closed is not None:
+            return {"case_file": closed, "pre_repair_case_file": closed, "done_investigating": True}
         ledger = sorted(self.ctx.ledger.ids())
         attack_candidates = technique_candidates_from_ledger(ledger, self.ctx.knowledge)
         digest = "\n\n".join(state.get("tool_digest_parts", [])[-_DIGEST_PARTS_FOR_WRITE:])
@@ -531,11 +597,6 @@ class InvestigationGraph:
                         alert=state.get("alert_preview", {}),
                         rule=state.get("rule"),
                         events=state.get("window_events", "") + ("\n\n" + digest if digest else ""),
-                        candidates=[
-                            f"{t.technique_id} {t.name}"
-                            for t in map(self.ctx.knowledge.technique, attack_candidates)
-                            if t
-                        ],
                         guidance=analyst_guidance(self.guidance) if self.guidance else "",
                     ),
                 ),
@@ -553,11 +614,14 @@ class InvestigationGraph:
                     ),
                 ),
             ]
-        resp = self._llm("write", messages, json_object=self.read_window)
+        shape: bool | dict[str, Any] = False
+        if self.read_window:
+            shape = answer_schema([i for i in ledger if "ev-" in i])
+        resp = self._llm("write", messages, json_object=shape)
         attempt_raw = resp.content or ""
         if self.read_window and not attempt_raw.strip():
             self.trace.add_note("write: empty answer, asked again")  # it spent the whole output limit thinking
-            attempt_raw = self._llm("write", messages, json_object=True).content or ""
+            attempt_raw = self._llm("write", messages, json_object=shape).content or ""
         case_file: CaseFile | None = None
         first_exc: Exception | None = None
         for attempt in range(2):
@@ -570,8 +634,7 @@ class InvestigationGraph:
                     case_file = _degraded_casefile(f"CaseFile parse failed: {first_exc}", ledger)
                 break
             try:
-                first = parse_case_file(attempt_raw, drop_bad_items=attempt == 1)
-                case_file = self._second_look(messages, attempt_raw, first)
+                case_file = self._parse(attempt_raw, drop_bad_items=attempt == 1)
                 break
             except Exception as exc:  # noqa: BLE001
                 if attempt == 0:
@@ -584,11 +647,15 @@ class InvestigationGraph:
                             role="user",
                             content=(
                                 f"Previous output failed validation ({exc}). "
-                                "Return ONLY valid CaseFile JSON using ledger ids exclusively."
+                                + (
+                                    "Return only the JSON object described above."
+                                    if self.read_window
+                                    else "Return ONLY valid CaseFile JSON using ledger ids exclusively."
+                                )
                             ),
                         ),
                     ]
-                    resp2 = self._llm("write", retry_messages, json_object=self.read_window)
+                    resp2 = self._llm("write", retry_messages, json_object=shape)
                     attempt_raw = resp2.content or ""
                     continue
                 self.trace.add_note(f"write: parse failed twice: {exc!r}")

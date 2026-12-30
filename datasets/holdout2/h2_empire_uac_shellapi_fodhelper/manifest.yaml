@@ -1,0 +1,41 @@
+scenario_id: h2_empire_uac_shellapi_fodhelper
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_empire_uac_shellapi_fodhelper
+window:
+  start: '2020-09-04T07:30:13.517000Z'
+  end: '2020-09-04T07:30:54.541000Z'
+alert:
+  alert_id: alr-odhelper
+  host: WORKSTATION5.theshire.local
+  fired_at: '2020-09-04T07:30:14.087000Z'
+  rule_id: win_powershell_encoded_command
+  rule_title: Suspicious Encoded PowerShell Command Line
+  severity: high
+  trigger_event_id: ev-0026
+gold:
+  verdict: malicious
+  techniques:
+  - T1548.002
+  - T1059.001
+  root_pid: 7020
+  key_pids:
+  - 7020
+  - 7820
+  - 4944
+  - 3936
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_empire_uac_shellapi_fodhelper
+    on WORKSTATION5.theshire.local: trigger ev-0026 image=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    pid=7820.'
+provenance:
+  catalog_id: empire_uac_shellapi_fodhelper
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/privilege_escalation/host/empire_uac_shellapi_fodhelper.zip
+  source_sha256: b8cc7aae826f5e4aea3ea47b2b6db69b062c39201de8de9621d5081622d3c504

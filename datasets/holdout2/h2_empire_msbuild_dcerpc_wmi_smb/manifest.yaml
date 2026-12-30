@@ -1,0 +1,36 @@
+scenario_id: h2_empire_msbuild_dcerpc_wmi_smb
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_empire_msbuild_dcerpc_wmi_smb
+window:
+  start: '2020-09-20T21:39:28.668000Z'
+  end: '2020-09-20T21:39:29.550000Z'
+alert:
+  alert_id: alr-_wmi_smb
+  host: WORKSTATION6.theshire.local
+  fired_at: '2020-09-20T21:39:28.690000Z'
+  rule_id: win_powershell_encoded_command
+  rule_title: Suspicious Encoded PowerShell Command Line
+  severity: high
+  trigger_event_id: ev-0020
+gold:
+  verdict: malicious
+  techniques:
+  - T1047
+  - T1059.001
+  key_pids: []
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_empire_msbuild_dcerpc_wmi_smb
+    on WORKSTATION6.theshire.local: trigger ev-0020 image=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    pid=None.'
+provenance:
+  catalog_id: empire_msbuild_dcerpc_wmi_smb
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/lateral_movement/host/empire_msbuild_dcerpc_wmi_smb.zip
+  source_sha256: edbc2fdd9e118da0999d7b941c78501cd4142e2afe9e794aed4349101fb59ca8

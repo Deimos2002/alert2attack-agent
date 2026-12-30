@@ -1,0 +1,36 @@
+scenario_id: h2_empire_over_pth_patch_lsass
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_empire_over_pth_patch_lsass
+window:
+  start: '2020-09-22T02:14:24.460000Z'
+  end: '2020-09-22T02:14:24.788000Z'
+alert:
+  alert_id: alr-ch_lsass
+  host: WORKSTATION6.theshire.local
+  fired_at: '2020-09-22T02:14:24.632000Z'
+  rule_id: win_susp_lsass_access
+  rule_title: Suspicious LSASS Access
+  severity: high
+  trigger_event_id: ev-0021
+gold:
+  verdict: malicious
+  techniques:
+  - T1550.002
+  key_pids:
+  - 5056
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_empire_over_pth_patch_lsass
+    on WORKSTATION6.theshire.local: trigger ev-0021 image=C:\windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    pid=5056.'
+provenance:
+  catalog_id: empire_over_pth_patch_lsass
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/credential_access/host/empire_over_pth_patch_lsass.zip
+  source_sha256: daee42bbd9f7c6265e5614ce468ec868a399ee03877456dd01ec34e3e06479e7

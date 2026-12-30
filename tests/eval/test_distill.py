@@ -52,7 +52,7 @@ class FakeLiveChat:
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
-        json_object: bool = False,
+        json_object: bool | dict[str, Any] = False,
     ) -> ChatResponse:
         del messages, tools, tool_choice, json_object
         if not self._responses:

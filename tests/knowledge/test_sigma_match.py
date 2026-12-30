@@ -42,7 +42,10 @@ def test_a_rule_reads_the_event_kind_its_field_comes_from() -> None:
     assert _fires("win_susp_run_key", _event(EventKind.REGISTRY_SET, target_path=key))
 
 
-@pytest.mark.parametrize("path", iter_scenario_dirs(SCENARIOS_ROOT), ids=lambda p: p.name)
+SETS = (SCENARIOS_ROOT, SCENARIOS_ROOT.parent / "holdout2", SCENARIOS_ROOT.parent / "holdout3")
+
+
+@pytest.mark.parametrize("path", [p for root in SETS for p in iter_scenario_dirs(root)], ids=lambda p: p.name)
 def test_every_shipped_alert_fires_on_its_own_trigger(path) -> None:
     scenario = load_scenario(path)
     trigger = next(e for e in scenario.events if e.event_id == scenario.alert.trigger_event_id)

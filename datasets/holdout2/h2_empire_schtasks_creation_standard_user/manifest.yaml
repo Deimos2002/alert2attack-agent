@@ -1,0 +1,35 @@
+scenario_id: h2_empire_schtasks_creation_standard_user
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_empire_schtasks_creation_standard_user
+window:
+  start: '2020-09-21T07:15:45.631000Z'
+  end: '2020-09-21T07:15:45.724000Z'
+alert:
+  alert_id: alr-ard_user
+  host: WORKSTATION5.theshire.local
+  fired_at: '2020-09-21T07:15:45.693000Z'
+  rule_id: win_susp_schtask_creation
+  rule_title: Suspicious Scheduled Task Creation
+  severity: high
+  trigger_event_id: ev-0017
+gold:
+  verdict: malicious
+  techniques:
+  - T1053.005
+  key_pids: []
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_empire_schtasks_creation_standard_user
+    on WORKSTATION5.theshire.local: trigger ev-0017 image=C:\Windows\System32\schtasks.exe
+    pid=None.'
+provenance:
+  catalog_id: empire_schtasks_creation_standard_user
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/persistence/host/empire_schtasks_creation_standard_user.zip
+  source_sha256: b073a18420c90394cd2b6ad7589c78d90eba32dc155ed04b12ac824a8fc591b4

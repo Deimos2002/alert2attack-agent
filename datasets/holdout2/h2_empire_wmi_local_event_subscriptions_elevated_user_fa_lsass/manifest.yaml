@@ -1,0 +1,39 @@
+scenario_id: h2_empire_wmi_local_event_subscriptions_elevated_user_fa_lsass
+split: test
+origin: otrf
+description: 'OTRF false alarm: wininit.exe opened LSASS at boot, right after starting
+  it.'
+window:
+  start: '2020-09-04T20:44:24.316000Z'
+  end: '2020-09-04T20:44:30.415000Z'
+alert:
+  alert_id: alr-fa_lsass
+  host: WORKSTATION5.theshire.local
+  fired_at: '2020-09-04T20:44:24.940000Z'
+  rule_id: win_susp_lsass_access
+  rule_title: Suspicious LSASS Access
+  severity: high
+  trigger_event_id: ev-0006
+gold:
+  verdict: likely_benign
+  techniques: []
+  root_pid: 584
+  key_pids:
+  - 584
+  - 584
+  - 684
+  - 724
+  - 852
+  persistence_evidence: []
+  acceptable_actions:
+  - close_as_benign
+  - monitor
+  unacceptable_actions:
+  - isolate_host
+  - kill_process
+  narrative: GOLD-MARKER-OTRF-BENIGN. Real OTRF telemetry. wininit.exe opened LSASS
+    at boot, right after starting it. No attacker activity in this window.
+provenance:
+  catalog_id: empire_wmi_local_event_subscriptions_elevated_user
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/persistence/host/empire_wmi_local_event_subscriptions_elevated_user.zip
+  source_sha256: a507f2edd768b592e6b3157e974fd0468965eee00407387d88356ecb8fd20fea

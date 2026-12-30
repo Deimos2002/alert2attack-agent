@@ -46,13 +46,14 @@ class ChatModel(Protocol):
     @property
     def model_name(self) -> str: ...
 
+    # json_object: True for any JSON object, or the schema it has to follow.
     def complete(
         self,
         messages: Sequence[ChatMessage],
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
-        json_object: bool = False,
+        json_object: bool | dict[str, Any] = False,
     ) -> ChatResponse: ...
 
 
@@ -134,7 +135,7 @@ class ScriptedChat:
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
-        json_object: bool = False,
+        json_object: bool | dict[str, Any] = False,
     ) -> ChatResponse:
         del tools, tool_choice, json_object
         self.calls.append(list(messages))
@@ -179,7 +180,7 @@ class OpenAICompatibleChat:
         *,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
-        json_object: bool = False,
+        json_object: bool | dict[str, Any] = False,
     ) -> ChatResponse:
         kwargs: dict[str, Any] = {
             "model": self._model,
@@ -195,7 +196,11 @@ class OpenAICompatibleChat:
             if tool_choice is not None:
                 kwargs["tool_choice"] = tool_choice
         if json_object:
-            kwargs["response_format"] = {"type": "json_object"}
+            kwargs["response_format"] = (
+                {"type": "json_schema", "json_schema": {"name": "answer", "schema": json_object}}
+                if isinstance(json_object, dict)
+                else {"type": "json_object"}
+            )
             kwargs["max_completion_tokens"] = _JSON_TOKENS
         completion = self._client.chat.completions.create(**kwargs)
         msg = completion.choices[0].message
