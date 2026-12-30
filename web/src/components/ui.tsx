@@ -10,7 +10,7 @@ export function Section({ title, aside, children }: { title: ReactNode; aside?: 
   return (
     <section>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
+        <h2 className="text-lg font-semibold">{title}</h2>
         {aside ? <span className="text-[13px] text-dim">{aside}</span> : null}
       </div>
       {children}
@@ -55,7 +55,7 @@ export function EvidenceChips({
           onClick={() => onOpen(id)}
           aria-pressed={id === selected}
           title={`Open ${id}`}
-          className="mono px-1 py-0.5 text-xs text-accent underline decoration-mark underline-offset-4 transition duration-200 ease-out hover:bg-raised aria-pressed:bg-accent aria-pressed:text-ink aria-pressed:no-underline"
+          className="mono -ml-1 px-1 py-0.5 text-xs text-link underline decoration-mark underline-offset-4 transition duration-200 ease-out hover:bg-raised aria-pressed:bg-link aria-pressed:text-ink aria-pressed:no-underline"
         >
           {id}
         </button>

@@ -4,7 +4,7 @@ const CASE = "/cases/otrf_cmd_mshta_vbscript_execute_psh";
 
 test("open a recorded case, check a citation, approve an action and dispute a claim", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Open a recorded investigation" }).click();
+  await page.getByRole("link", { name: /mshta/i }).first().click();
   await expect(page.getByText("Verdict: Malicious")).toBeVisible();
 
   await page.getByRole("button", { name: "attack-T1218.005" }).first().click();
@@ -60,6 +60,6 @@ test("the queue search narrows the list", async ({ page }) => {
   await page.goto("/");
   const rows = page.locator("tbody tr");
   await expect(rows).toHaveCount(34);
-  await page.getByLabel("Search").fill("psexec");
+  await page.getByLabel("Search alerts").fill("psexec");
   await expect(rows).toHaveCount(1);
 });

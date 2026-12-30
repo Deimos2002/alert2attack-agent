@@ -34,9 +34,9 @@ function Shell() {
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-10 bg-ink/90 backdrop-blur-md" style={{ viewTransitionName: "top-bar" }}>
-        <div className="mx-auto flex h-14 max-w-[90rem] items-center justify-between gap-6 px-4 sm:px-6">
-          <Link to="/" viewTransition className="mono text-[15px] font-semibold text-accent">
+      <header className="sticky top-0 z-10 border-b border-edge bg-ink" style={{ viewTransitionName: "top-bar" }}>
+        <div className="mx-auto flex h-14 max-w-[80rem] items-center justify-between gap-6 px-4 sm:px-6">
+          <Link to="/" viewTransition className="text-[15px] font-semibold text-accent">
             alert2attack
           </Link>
           <nav aria-label="Main" className="flex items-center gap-6">
@@ -49,7 +49,7 @@ function Shell() {
           </nav>
         </div>
       </header>
-      <main id="main" className="mx-auto w-full max-w-[90rem] px-4 pt-6 pb-20 sm:px-6">
+      <main id="main" className="mx-auto w-full max-w-[80rem] px-4 pt-6 pb-20 sm:px-6">
         <Outlet />
       </main>
       <ScrollRestoration />

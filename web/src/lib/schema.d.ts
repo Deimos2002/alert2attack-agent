@@ -703,6 +703,11 @@ export interface components {
              */
             fired_at: string;
             /**
+             * Trigger
+             * @default
+             */
+            trigger: string;
+            /**
              * Window Start
              * Format: date-time
              */
@@ -753,6 +758,11 @@ export interface components {
              * Format: date-time
              */
             fired_at: string;
+            /**
+             * Trigger
+             * @default
+             */
+            trigger: string;
         };
         /** SearchResponse */
         SearchResponse: {
