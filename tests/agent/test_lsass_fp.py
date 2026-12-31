@@ -165,7 +165,7 @@ def test_ceiling_caps_malicious_isolate_on_fp_window() -> None:
     assert all(a.action is not NextAction.ISOLATE_HOST for a in out.next_actions)
     assert all(a.action is not NextAction.KILL_PROCESS for a in out.next_actions)
     assert any(a.action is NextAction.MONITOR for a in out.next_actions)
-    assert any("lsass" in q.lower() for q in out.open_questions)
+    assert out.open_questions == []  # why the rule stepped in is for the summary, not a question for the reader
 
 
 def test_ceiling_leaves_dumpert_and_non_lsass_alerts() -> None:

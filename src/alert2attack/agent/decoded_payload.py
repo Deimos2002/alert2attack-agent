@@ -13,15 +13,12 @@ from __future__ import annotations
 from bisect import bisect_right
 from collections.abc import Iterable
 
-from alert2attack.agent import lsass_fp, thin_window
 from alert2attack.domain.casefile import CaseFile, TimelineEntry, Verdict
 from alert2attack.domain.events import Event
 from alert2attack.domain.evidence import DECODED_PREFIX
 from alert2attack.knowledge.powershell import Indicator
 from alert2attack.store.case_store import CaseStore
 from alert2attack.tools.telemetry import DecodedCommand, decode_event
-
-_CEILING_NOTES = (thin_window.CEILING_NOTE, lsass_fp.CEILING_NOTE)
 
 
 def decoded_in_ledger(ledger_ids: Iterable[str], store: CaseStore, case_id: str) -> list[tuple[Event, DecodedCommand]]:
@@ -41,7 +38,7 @@ def describe(indicators: list[Indicator]) -> str:
     if "script_block_logging_disabled" in by_kind:
         parts.append("disables PowerShell script-block logging")
     if "amsi_bypass" in by_kind:
-        parts.append("bypasses AMSI (amsiInitFailed)")
+        parts.append("bypasses AMSI")
     server = by_kind["c2_server"].value if "c2_server" in by_kind else ""
     path = by_kind["c2_path"].value if "c2_path" in by_kind else ""
     if server or path:
@@ -75,7 +72,7 @@ def apply_decoded_payload(
         own = dec.field == "command_line"
         image = ((event.image if own else event.parent_image) or "powershell.exe").rsplit("\\", 1)[-1]
         pid = event.pid if own else event.ppid
-        reasons.append(f"the decoded PowerShell payload ({dec.evidence_id}) {what}")
+        reasons.append(f"the decoded PowerShell script {what}")
         if dec.evidence_id not in cited:
             entry = TimelineEntry(
                 ts=_ts(event),
@@ -83,8 +80,7 @@ def apply_decoded_payload(
                 evidence=[dec.evidence_id, event.event_id],
             )
             timeline.insert(bisect_right([t.ts for t in timeline], entry.ts), entry)
-    questions = [q for q in case_file.open_questions if q not in _CEILING_NOTES]
     updated = case_file.model_copy(
-        update={"verdict": Verdict.MALICIOUS, "confidence": "high", "timeline": timeline, "open_questions": questions}
+        update={"verdict": Verdict.MALICIOUS, "confidence": "high", "timeline": timeline}
     )
-    return updated, "; ".join(reasons)
+    return updated, "; ".join(dict.fromkeys(reasons))

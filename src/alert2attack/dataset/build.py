@@ -172,7 +172,7 @@ def box_around(events: list[Event], trigger: Event, max_events: int) -> list[Eve
 
     def rank(e: Event) -> tuple[int, float]:
         distance = abs((e.ts - trigger.ts).total_seconds())
-        if e is trigger or e in above or (e.kind is EventKind.PROCESS_CREATE and e.pid in own):
+        if e == trigger or e in above or (e.kind is EventKind.PROCESS_CREATE and e.pid in own):
             return (0, distance)
         # Some recordings carry no pids: the same program is then the best link there is.
         same = e.pid in own if trigger.pid is not None else e.image == trigger.image

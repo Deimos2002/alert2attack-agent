@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from typing import Any
 
 from pydantic import ValidationError
@@ -81,12 +82,18 @@ def normalize_casefile_dict(payload: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-def parse_case_file(raw: str, *, drop_bad_items: bool = False) -> CaseFile:
+def parse_case_file(
+    raw: str,
+    *,
+    drop_bad_items: bool = False,
+    expand: Callable[[dict[str, Any]], dict[str, Any]] = lambda answer: answer,
+) -> CaseFile:
     """Extract, normalize, and validate CaseFile JSON, timeline in time order. Raises on failure.
 
     drop_bad_items: a malformed entry of a list goes on its own, for an answer that will not be asked for again.
+    expand: turns the model's own answer format into a CaseFile dict.
     """
-    data = normalize_casefile_dict(extract_json_object(raw))
+    data = normalize_casefile_dict(expand(extract_json_object(raw)))
     try:
         case_file = CaseFile.model_validate(data)
     except ValidationError as exc:

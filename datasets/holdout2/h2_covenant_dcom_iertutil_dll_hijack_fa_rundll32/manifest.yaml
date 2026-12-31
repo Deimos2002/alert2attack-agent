@@ -1,0 +1,36 @@
+scenario_id: h2_covenant_dcom_iertutil_dll_hijack_fa_rundll32
+split: test
+origin: otrf
+description: 'OTRF false alarm: svchost.exe started rundll32.exe to host a Windows
+  shell component.'
+window:
+  start: '2020-10-09T22:27:49.175000Z'
+  end: '2020-10-09T22:32:10.538000Z'
+alert:
+  alert_id: alr-rundll32
+  host: WORKSTATION5.theshire.local
+  fired_at: '2020-10-09T22:28:10.163000Z'
+  rule_id: win_susp_rundll32
+  rule_title: Suspicious Rundll32 Execution
+  severity: high
+  trigger_event_id: ev-0023
+gold:
+  verdict: likely_benign
+  techniques: []
+  root_pid: 10988
+  key_pids:
+  - 10988
+  - 10988
+  persistence_evidence: []
+  acceptable_actions:
+  - close_as_benign
+  - monitor
+  unacceptable_actions:
+  - isolate_host
+  - kill_process
+  narrative: GOLD-MARKER-OTRF-BENIGN. Real OTRF telemetry. svchost.exe started rundll32.exe
+    to host a Windows shell component. No attacker activity in this window.
+provenance:
+  catalog_id: covenant_dcom_iertutil_dll_hijack
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/lateral_movement/host/covenant_dcom_iertutil_dll_hijack.zip
+  source_sha256: e03ad2075a74cc1fc22eb0d25eef740e88e114938e46c3f1c36071b78e18376d

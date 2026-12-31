@@ -1,0 +1,39 @@
+scenario_id: h2_empire_mimikatz_lsadump_patch
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_empire_mimikatz_lsadump_patch
+window:
+  start: '2020-08-07T14:39:14.736000Z'
+  end: '2020-08-07T14:42:08.323000Z'
+alert:
+  alert_id: alr-mp_patch
+  host: WORKSTATION5.theshire.local
+  fired_at: '2020-08-07T14:39:50.022000Z'
+  rule_id: win_susp_lsass_access
+  rule_title: Suspicious LSASS Access
+  severity: high
+  trigger_event_id: ev-0020
+gold:
+  verdict: malicious
+  techniques:
+  - T1003.001
+  root_pid: 1648
+  key_pids:
+  - 1648
+  - 1648
+  - 7716
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_empire_mimikatz_lsadump_patch
+    on WORKSTATION5.theshire.local: trigger ev-0020 image=C:\windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    pid=1648.'
+provenance:
+  catalog_id: empire_mimikatz_lsadump_patch
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/credential_access/host/empire_mimikatz_lsadump_patch.zip
+  source_sha256: 552d5c8a3a41b8aae3118a855781b7a23cb497ebdc4afaa2127b46240356c132

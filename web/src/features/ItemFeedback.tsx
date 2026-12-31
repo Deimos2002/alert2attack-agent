@@ -69,60 +69,48 @@ function ReasonForm({
   );
 }
 
-/** Approve / Reject for one recommended action. Until a person decides, it is pending. */
-export function ActionDecision({ target, feedback }: { target: string; feedback: Feedback }) {
+/** Approve / Reject for one recommended step, and the decision once there is one. */
+export function ActionDecision({ target, about, feedback }: { target: string; about: string; feedback: Feedback }) {
   const [rejecting, setRejecting] = useState(false);
   const current = feedback.latest.get(target);
   const send = (decision: "approve" | "reject", reason = "") =>
     feedback.submit.mutate({ target, decision, reason }, { onSuccess: () => setRejecting(false) });
 
+  if (rejecting) {
+    return (
+      <ReasonForm
+        label="Reject"
+        placeholder="Why not? e.g. this host is the backup server"
+        onSubmit={(reason) => send("reject", reason)}
+        onCancel={() => setRejecting(false)}
+      />
+    );
+  }
   return (
-    <div className="mt-3">
-      <p className="text-[13px]">
-        {current?.decision === "approve" ? (
-          <span className="text-benign">Approved by {current.reviewer}</span>
-        ) : current?.decision === "reject" ? (
-          <span className="text-suspicious">
-            Rejected by {current.reviewer}: {current.reason}
-          </span>
-        ) : (
-          <span className="text-dim">Pending: needs a person's decision</span>
-        )}
-      </p>
-      {rejecting ? (
-        <ReasonForm
-          label="Reject"
-          placeholder="Why not? e.g. this host is the backup server"
-          onSubmit={(reason) => send("reject", reason)}
-          onCancel={() => setRejecting(false)}
-        />
-      ) : (
-        <div className="mt-2 flex gap-2">
-          <button
-            type="button"
-            className="btn"
-            disabled={feedback.submit.isPending || current?.decision === "approve"}
-            onClick={() => send("approve")}
-          >
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {current ? (
+        <span className={`text-[13px] ${current.decision === "approve" ? "text-benign" : "text-suspicious"}`}>
+          {current.decision === "approve" ? "Approved" : "Rejected"} by {current.reviewer}
+          {current.reason ? `: ${current.reason}` : ""}
+        </span>
+      ) : null}
+      <div className="flex gap-1.5">
+        {current?.decision === "approve" ? null : (
+          <button type="button" className="btn" disabled={feedback.submit.isPending} onClick={() => send("approve")} title={about} aria-description={about}>
             Approve
           </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={feedback.submit.isPending}
-            onClick={() => setRejecting(true)}
-          >
-            Reject
-          </button>
-        </div>
-      )}
+        )}
+        <button type="button" className="btn btn-quiet" disabled={feedback.submit.isPending} onClick={() => setRejecting(true)} title={about} aria-description={about}>
+          Reject
+        </button>
+      </div>
       {feedback.submit.error ? <ErrorBox error={feedback.submit.error} /> : null}
     </div>
   );
 }
 
 /** A quiet "Dispute" control on a claim, and the dispute once there is one. */
-export function ClaimDispute({ target, feedback }: { target: string; feedback: Feedback }) {
+export function ClaimDispute({ target, about, feedback }: { target: string; about: string; feedback: Feedback }) {
   const [open, setOpen] = useState(false);
   const current = feedback.latest.get(target);
 
@@ -139,13 +127,13 @@ export function ClaimDispute({ target, feedback }: { target: string; feedback: F
     );
   }
   return (
-    <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 text-[13px]">
+    <div className="flex flex-wrap items-baseline gap-x-3 text-[13px]">
       {current ? (
         <span className="text-suspicious">
           Disputed by {current.reviewer}: {current.reason}
         </span>
       ) : null}
-      <button type="button" className="text-dim underline-offset-2 hover:text-text hover:underline" onClick={() => setOpen(true)}>
+      <button type="button" className="text-dim underline-offset-2 hover:text-text hover:underline" onClick={() => setOpen(true)} title={about} aria-description={about}>
         {current ? "Change" : "Dispute"}
       </button>
     </div>

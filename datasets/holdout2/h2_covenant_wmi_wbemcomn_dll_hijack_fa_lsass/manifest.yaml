@@ -1,0 +1,39 @@
+scenario_id: h2_covenant_wmi_wbemcomn_dll_hijack_fa_lsass
+split: test
+origin: otrf
+description: 'OTRF false alarm: CollectGuestLogs.exe, the Azure guest agent''s log
+  collector, opened LSASS while listing every process.'
+window:
+  start: '2020-10-09T21:35:23.479000Z'
+  end: '2020-10-09T21:35:33.998000Z'
+alert:
+  alert_id: alr-fa_lsass
+  host: MORDORDC.theshire.local
+  fired_at: '2020-10-09T21:35:31.189000Z'
+  rule_id: win_susp_lsass_access
+  rule_title: Suspicious LSASS Access
+  severity: high
+  trigger_event_id: ev-0012
+gold:
+  verdict: likely_benign
+  techniques: []
+  root_pid: 1972
+  key_pids:
+  - 1972
+  - 1972
+  - 5772
+  - 5336
+  persistence_evidence: []
+  acceptable_actions:
+  - close_as_benign
+  - monitor
+  unacceptable_actions:
+  - isolate_host
+  - kill_process
+  narrative: GOLD-MARKER-OTRF-BENIGN. Real OTRF telemetry. CollectGuestLogs.exe, the
+    Azure guest agent's log collector, opened LSASS while listing every process. No
+    attacker activity in this window.
+provenance:
+  catalog_id: covenant_wmi_wbemcomn_dll_hijack
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/lateral_movement/host/covenant_wmi_wbemcomn_dll_hijack.zip
+  source_sha256: 66d73cccd7918b12c840a29a2910cc773a7f9d5aeab9636dc219c257fd647874

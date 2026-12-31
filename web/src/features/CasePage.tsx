@@ -22,9 +22,9 @@ const AGENT_MODEL = (import.meta.env.VITE_AGENT_MODEL ?? "replay") as AgentModel
 
 const MODEL_NOTE = `${
   AGENT_MODEL === "replay"
-    ? "Replay mode: a scripted stand-in for the model, so it runs without a GPU."
-    : "Runs on a live model, up to a daily limit. Past the limit, a scripted replay stands in and the case file says so."
-} The tools, evidence ledger, citation verifier and safety rules around it are the real ones.`;
+    ? "New runs here use a scripted stand-in for the model, so they work without a GPU."
+    : "New runs use a live model, up to a daily limit. After that a scripted stand-in answers, and says so."
+}`;
 
 /** Every id the case file leans on. */
 function citedIds(caseFile: CaseFile): Set<string> {
@@ -37,11 +37,7 @@ function citedIds(caseFile: CaseFile): Set<string> {
   ]);
 }
 
-function actionName(action: string): string {
-  const words = action.replace(/_/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
+/** The answer: the verdict and why, what to do, and the events that show it. */
 function CaseFileView({
   caseFile,
   job,
@@ -55,118 +51,100 @@ function CaseFileView({
 }) {
   const verification = job.result?.verification;
   const citations = citedIds(caseFile).size;
+  const removed = verification?.stripped_claims ?? 0;
   const feedback = useItemFeedback(job.id);
-  const decided = caseFile.next_actions.filter((_, i) => feedback.latest.has(`next_actions/${i}`)).length;
   const guidance = job.result?.analyst_guidance;
   const chips = (ids: string[]) => <EvidenceChips ids={ids} selected={selected} onOpen={onOpen} />;
 
   return (
-    <div className="rise space-y-12">
+    <div className="space-y-10">
       <div>
-        <p className="max-w-[66ch] text-[17px] leading-relaxed">{caseFile.summary}</p>
-        {verification && verification.status !== "passed" ? (
-          <p className="mt-3 text-sm text-suspicious">
-            {verification.stripped_claims > 0
-              ? `The verifier removed ${verification.stripped_claims} claim${verification.stripped_claims === 1 ? "" : "s"} that had no fetched evidence behind ${verification.stripped_claims === 1 ? "it" : "them"}`
-              : `Verification ${verification.status}`}
-            {verification.repairs_used > 0
-              ? `, after ${verification.repairs_used} repair turn${verification.repairs_used === 1 ? "" : "s"}.`
-              : "."}
-          </p>
-        ) : null}
-        <p className="mt-3 text-[13px] text-dim">
-          Written by the agent (<span className="mono">{job.model}</span>, {job.created_at.slice(0, 10)}) with {citations}{" "}
-          citation{citations === 1 ? "" : "s"}.{" "}
-          {verification ? (verification.status === "passed" ? "Every citation was verified." : null) : "Not verified."}
+        <p className={`w-fit text-[1.75rem] leading-tight font-semibold ${VERDICT_TONE[caseFile.verdict].text}`}>
+          <span className="sr-only">Verdict: </span>
+          {VERDICT_LABEL[caseFile.verdict]}
+        </p>
+        <p className="mt-2 max-w-[66ch] text-[17px] leading-relaxed text-accent">{caseFile.summary}</p>
+        <p className="mt-3 text-sm text-dim">
+          {caseFile.confidence.charAt(0).toUpperCase() + caseFile.confidence.slice(1)} confidence.{" "}
+          {verification?.passed
+            ? `All ${citations} citations checked against the recording.`
+            : verification
+              ? "Some citations could not be matched to the recording."
+              : "Citations not checked."}
+          {removed > 0 ? ` ${removed} claim${removed === 1 ? " was" : "s were"} removed for lack of evidence.` : ""}
         </p>
         {guidance ? (
           <p className="mt-4 max-w-[66ch] rounded-lg bg-panel px-4 py-3 text-sm">
-            Guided re-run. The analyst's hint was given to the agent as guidance, not as evidence: <q>{guidance.text}</q>
+            This run was given a hint from an analyst: <q>{guidance.text}</q>
           </p>
         ) : null}
       </div>
 
       {caseFile.next_actions.length > 0 ? (
-        <Section title="Recommended actions" aside={`${decided} of ${caseFile.next_actions.length} decided. Nothing here is executed.`}>
-          <ul className="space-y-7">
+        <Section title="What to do" aside="Nothing runs from here. Approving records your decision.">
+          <ol className="border-b border-edge">
             {caseFile.next_actions.map((a, i) => (
-              <li key={i} className="grid gap-x-6 gap-y-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
-                <h3 className="font-sans text-[15px] font-medium">{actionName(a.action)}</h3>
-                <div>
-                  <p className="mb-2 max-w-[60ch] text-[15px] leading-relaxed">{a.rationale.text}</p>
-                  {chips(a.rationale.evidence)}
-                  <ActionDecision target={`next_actions/${i}`} feedback={feedback} />
+              <li key={i} className="grid gap-x-4 gap-y-2 border-t border-edge py-3 sm:grid-cols-[1.25rem_minmax(0,1fr)_auto]">
+                <span aria-hidden className="hidden pt-1.5 text-dim tabular-nums sm:block">
+                  {i + 1}
+                </span>
+                <div className="pt-1.5">
+                  <p className="max-w-[62ch] text-[15px] leading-relaxed wrap-anywhere text-accent">{a.rationale.text}</p>
+                  <div className="mt-1">{chips(a.rationale.evidence)}</div>
                 </div>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
-
-      {caseFile.timeline.length > 0 ? (
-        <Section title="What happened, in the agent's words">
-          <ol className="space-y-6">
-            {caseFile.timeline.map((entry, i) => (
-              <li key={i} className="grid gap-x-6 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)]">
-                <time className="mono pt-0.5 text-[13px] text-dim">
-                  {entry.ts.startsWith("1970") ? "No time given" : entry.ts.slice(11, 23).replace("Z", "")}
-                </time>
-                <div>
-                  <p className="mb-2 max-w-[60ch] text-[15px] leading-relaxed">{entry.text}</p>
-                  {chips(entry.evidence)}
-                  <ClaimDispute target={`timeline/${i}`} feedback={feedback} />
-                </div>
+                <ActionDecision target={`next_actions/${i}`} about={a.rationale.text} feedback={feedback} />
               </li>
             ))}
           </ol>
         </Section>
       ) : null}
 
-      {caseFile.techniques.length > 0 ? (
-        <Section title="ATT&amp;CK techniques">
-          <ul className="space-y-6">
-            {caseFile.techniques.map((t, i) => (
-              <li key={t.technique_id} className="grid gap-x-6 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)]">
-                <h3 className="text-[15px] font-medium">{t.technique_id}</h3>
+      {caseFile.timeline.length > 0 ? (
+        <Section title="What happened">
+          <ol className="space-y-4">
+            {caseFile.timeline.map((entry, i) => (
+              <li key={i} className="grid gap-x-4 gap-y-1 sm:grid-cols-[5rem_minmax(0,1fr)]">
+                <time className="pt-0.5 text-sm text-dim tabular-nums">
+                  {entry.ts.startsWith("1970") ? "No time" : entry.ts.slice(11, 19)}
+                </time>
                 <div>
-                  {t.note ? <p className="mb-2 max-w-[60ch] text-[15px] leading-relaxed">{t.note}</p> : null}
-                  {chips(t.evidence)}
-                  <ClaimDispute target={`techniques/${i}`} feedback={feedback} />
+                  <p className="max-w-[62ch] text-[15px] leading-relaxed wrap-anywhere">{entry.text}</p>
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-4">
+                    {chips(entry.evidence)}
+                    <ClaimDispute target={`timeline/${i}`} about={entry.text} feedback={feedback} />
+                  </div>
                 </div>
               </li>
             ))}
-          </ul>
-        </Section>
-      ) : null}
-
-      {caseFile.scope.root_process || caseFile.scope.involved_pids.length > 0 || caseFile.scope.persistence.length > 0 ? (
-        <Section title="Scope" aside={caseFile.scope.beyond_process ? "Reaches beyond one process" : undefined}>
-          <dl className="space-y-5 text-[15px] leading-relaxed">
-            {[
-              ...(caseFile.scope.root_process ? [{ label: "Root process", ...caseFile.scope.root_process }] : []),
-              ...caseFile.scope.persistence.map((p) => ({ label: "Persistence", ...p })),
-            ].map((claim, i) => (
-              <div key={i} className="grid gap-x-6 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)]">
-                <dt className="text-dim">{claim.label}</dt>
-                <dd>
-                  <p className="mb-2 max-w-[60ch]">{claim.text}</p>
-                  {chips(claim.evidence)}
-                </dd>
-              </div>
-            ))}
-            {caseFile.scope.involved_pids.length > 0 ? (
-              <div className="grid gap-x-6 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)]">
-                <dt className="text-dim">PIDs involved</dt>
-                <dd className="mono text-[13px] leading-relaxed">{caseFile.scope.involved_pids.join(", ")}</dd>
-              </div>
-            ) : null}
-          </dl>
+          </ol>
+          {caseFile.scope.persistence.length > 0 ? (
+            <div className="mt-6 text-[15px]">
+              <p className="font-medium">Starts again by itself</p>
+              {caseFile.scope.persistence.map((p) => (
+                <div key={p.text} className="mt-1">
+                  <p className="max-w-[62ch] wrap-anywhere">{p.text}</p>
+                  {chips(p.evidence)}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {caseFile.techniques.length > 0 ? (
+            <ul className="mt-6 space-y-2 text-[15px]" aria-label="ATT&amp;CK techniques">
+              {caseFile.techniques.map((t, i) => (
+                <li key={t.technique_id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                  <span>{t.note || "ATT&CK technique"}</span>
+                  {chips(t.evidence)}
+                  <ClaimDispute target={`techniques/${i}`} about={t.note} feedback={feedback} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </Section>
       ) : null}
 
       {caseFile.open_questions.length > 0 ? (
-        <Section title="Open questions">
-          <ul className="max-w-[66ch] space-y-2 text-[15px] leading-relaxed">
+        <Section title="What could change this verdict">
+          <ul className="max-w-[66ch] list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed">
             {caseFile.open_questions.map((q) => (
               <li key={q}>{q}</li>
             ))}
@@ -195,15 +173,9 @@ function TelemetryTable({
   });
 
   return (
-    <section>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-[15px] font-semibold">Raw telemetry</h2>
-          <p className="mt-1 text-[13px] text-dim">
-            {data ? `${data.events.length}${data.next_cursor ? "+" : ""} events` : "Loading"} the agent could read,
-            whether or not it did
-          </p>
-        </div>
+    <details>
+      <summary className="w-fit cursor-pointer text-[15px] text-link">Every recorded event as a table</summary>
+      <div className="mt-3 mb-3">
         <form
           className="flex gap-2"
           onSubmit={(e) => {
@@ -213,7 +185,7 @@ function TelemetryTable({
         >
           <input
             type="search"
-            aria-label="Filter telemetry"
+            aria-label="Filter events"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Filter, e.g. powershell"
@@ -251,7 +223,7 @@ function TelemetryTable({
                 >
                   <td className="px-4 py-1.5 whitespace-nowrap">
                     {/* The button covers its row, so any click on it selects the event. */}
-                    <button type="button" className="mono text-accent after:absolute after:inset-0" onClick={() => onSelect(e.event_id)}>
+                    <button type="button" className="mono text-link after:absolute after:inset-0" onClick={() => onSelect(e.event_id)}>
                       {e.event_id}
                     </button>
                   </td>
@@ -272,7 +244,7 @@ function TelemetryTable({
           Showing the first {EVENT_LIMIT} events. Filter to narrow the window.
         </p>
       ) : null}
-    </section>
+    </details>
   );
 }
 
@@ -294,7 +266,7 @@ export function CasePage() {
     queryKey: ["events", scenarioId, ""],
     queryFn: () => api.events(scenarioId, { limit: EVENT_LIMIT }),
   });
-  const { data: jobs } = useQuery({
+  const { data: jobs, isPending: jobsPending, error: jobsError } = useQuery({
     queryKey: ["investigations"],
     queryFn: () => api.investigations(50),
   });
@@ -349,47 +321,32 @@ export function CasePage() {
 
   return (
     <div className={opened ? "max-lg:pb-[60dvh]" : ""}>
-      <RouterLink to="/" viewTransition className="text-sm text-dim transition-colors hover:text-accent">
+      <RouterLink to="/" viewTransition className="text-sm text-link">
         All alerts
       </RouterLink>
 
-      <header className="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-        <div className="min-w-0">
-          <h1 className="w-fit text-[1.75rem] leading-tight font-semibold tracking-tight" style={{ viewTransitionName: "case-title" }}>
+      <header className="mt-2 flex flex-wrap items-start justify-between gap-x-8 gap-y-4 border-b border-edge pb-5">
+        <div className="min-w-0 flex-1 basis-80">
+          <h1 className="w-fit text-xl leading-tight font-semibold" style={{ viewTransitionName: "case-title" }}>
             {alert.data?.rule_title ?? title ?? "Alert"}
           </h1>
           {alert.data ? (
-            <p className="mono mt-2 text-[13px] wrap-anywhere text-dim">
-              {alert.data.host}, {utc(alert.data.fired_at)} UTC, {alert.data.severity} severity
-              <br />
-              {scenarioId}
-            </p>
+            <>
+              <p className="mono mt-2 line-clamp-3 text-[13px] leading-relaxed break-all">{alert.data.trigger}</p>
+              <p className="mt-1.5 text-sm text-dim">
+                {alert.data.host}, {utc(alert.data.fired_at)} UTC
+              </p>
+            </>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          {caseFile && !running ? (
-            <div className="rise">
-              <p
-                className={`mono w-fit text-[1.75rem] leading-tight font-semibold tracking-tight ${VERDICT_TONE[caseFile.verdict].text}`}
-                style={{ viewTransitionName: "case-verdict" }}
-              >
-                <span className="sr-only">Verdict: </span>
-                {VERDICT_LABEL[caseFile.verdict]}
-              </p>
-              <p className="mt-1 text-[13px] text-dim">
-                {caseFile.confidence.charAt(0).toUpperCase() + caseFile.confidence.slice(1)} confidence
-              </p>
-            </div>
-          ) : null}
-          <button
-            type="button"
-            disabled={running || start.isPending}
-            onClick={() => start.mutate(undefined)}
-            className={`btn ${caseFile ? "" : "btn-primary"}`}
-          >
-            {running ? "Investigating" : caseFile ? "Run again" : "Run investigation"}
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={running || start.isPending}
+          onClick={() => start.mutate(undefined)}
+          className={`btn ${caseFile ? "" : "btn-primary"}`}
+        >
+          {running ? "Investigating" : caseFile ? "Run again" : "Run investigation"}
+        </button>
       </header>
 
       {start.error ? (
@@ -403,53 +360,56 @@ export function CasePage() {
         </div>
       ) : null}
 
-      <div className="mt-9 grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_23rem]">
-        <div className="min-w-0 space-y-12">
+      <div className="mt-7 grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-10">
+          {caseFile && job ? (
+            <CaseFileView key={job.id} caseFile={caseFile} job={job} selected={opened ?? ""} onOpen={select} />
+          ) : running ? null : jobsError ? (
+            <ErrorBox error={jobsError} />
+          ) : jobsPending ? (
+            <Skeleton rows={5} label="Loading the answer" />
+          ) : (
+            <p className="max-w-[60ch] text-[15px] leading-relaxed">
+              Nobody has looked at this alert yet. Run the investigation to get a verdict, what to do, and the events behind
+              both. {MODEL_NOTE}
+            </p>
+          )}
+
           {alert.error || telemetry.error ? (
             <ErrorBox error={alert.error ?? telemetry.error} />
           ) : !alert.data || !telemetry.data ? (
-            <Skeleton rows={5} label="Loading telemetry" />
+            <Skeleton rows={5} label="Loading events" />
           ) : (
-            <div key={scenarioId} className="space-y-9">
-              {graph ? (
-                <ProcessGraphView
-                  graph={graph}
+            <Section title="What the host recorded" aside="Select anything to see the record behind it.">
+              <div key={scenarioId} className="space-y-8">
+                {graph ? (
+                  <ProcessGraphView
+                    graph={graph}
+                    triggerId={triggerId}
+                    tone={tone}
+                    selected={selected}
+                    activeLink={activeLink}
+                    onSelect={select}
+                    onHover={setHovered}
+                  />
+                ) : (
+                  <p className="text-sm text-dim">
+                    The event that raised this alert is not among the first {EVENT_LIMIT}, so there is no graph.
+                  </p>
+                )}
+                <EventTimeline
+                  events={events}
+                  truncated={telemetry.data.next_cursor !== null}
                   triggerId={triggerId}
                   tone={tone}
                   selected={selected}
-                  activeLink={activeLink}
+                  lit={lit}
+                  litLabel={running ? "Read by the agent so far" : caseFile ? "Cited in the answer" : null}
+                  focus={emphasis ? new Set(emphasis.events.map((e) => e.event_id)) : null}
                   onSelect={select}
-                  onHover={setHovered}
                 />
-              ) : (
-                <p className="text-sm text-dim">
-                  The event that raised this alert is not among the first {EVENT_LIMIT}, so there is no graph.
-                </p>
-              )}
-              <EventTimeline
-                events={events}
-                truncated={telemetry.data.next_cursor !== null}
-                triggerId={triggerId}
-                tone={tone}
-                selected={selected}
-                lit={lit}
-                litLabel={running ? "Fetched by the agent so far" : caseFile ? "Cited by the agent" : null}
-                focus={emphasis ? new Set(emphasis.events.map((e) => e.event_id)) : null}
-                onSelect={select}
-              />
-            </div>
-          )}
-
-          {caseFile && job ? (
-            <CaseFileView key={job.id} caseFile={caseFile} job={job} selected={selected} onOpen={select} />
-          ) : running ? null : (
-            <div>
-              <h2 className="text-[15px] font-semibold">Not investigated yet</h2>
-              <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed">
-                Run the investigation to get a verdict, an account of what happened and recommended actions, each tied to
-                evidence you can open. {MODEL_NOTE}
-              </p>
-            </div>
+              </div>
+            </Section>
           )}
 
           <TelemetryTable scenarioId={scenarioId} selected={selected} onSelect={select} />
@@ -457,7 +417,7 @@ export function CasePage() {
           {job?.result ? (
             <div className="grid gap-x-10 gap-y-12 xl:grid-cols-2">
               <ReviewForm jobId={job.id} scenarioId={scenarioId} />
-              <Section title="Re-run with your guidance">
+              <Section title="Know something the agent does not?">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -465,8 +425,7 @@ export function CasePage() {
                   }}
                 >
                   <label htmlFor="guidance" className="text-sm leading-relaxed">
-                    Tell the agent what you know that the telemetry does not show. It is weighed as a hint, never cited as
-                    evidence, and the run is marked as guided.
+                    Tell it and run again. It is treated as a hint, never as evidence.
                   </label>
                   <textarea
                     id="guidance"
@@ -478,12 +437,16 @@ export function CasePage() {
                     className="field mt-3 w-full py-2"
                   />
                   <button type="submit" className="btn mt-2" disabled={running || start.isPending || !guidance.trim()}>
-                    Re-run with guidance
+                    Run again with this
                   </button>
                 </form>
-                <p className="mt-4 text-[13px] leading-relaxed text-dim">{MODEL_NOTE}</p>
               </Section>
             </div>
+          ) : null}
+          {job?.result ? (
+            <p className="text-[13px] leading-relaxed text-dim">
+              Answered by {job.result.trace.model} on {job.created_at.slice(0, 10)}. Recording {scenarioId}. {MODEL_NOTE}
+            </p>
           ) : null}
         </div>
 

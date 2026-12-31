@@ -1,0 +1,38 @@
+scenario_id: h2_rdp_interactive_taskmanager_lsass_dump
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_rdp_interactive_taskmanager_lsass_dump
+window:
+  start: '2020-09-22T08:38:12.637000Z'
+  end: '2020-09-22T08:38:12.652000Z'
+alert:
+  alert_id: alr-ass_dump
+  host: WORKSTATION5.theshire.local
+  fired_at: '2020-09-22T08:38:12.637000Z'
+  rule_id: win_susp_lsass_access
+  rule_title: Suspicious LSASS Access
+  severity: high
+  trigger_event_id: ev-0001
+gold:
+  verdict: malicious
+  techniques:
+  - T1003.001
+  root_pid: 624
+  key_pids:
+  - 624
+  - 624
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_rdp_interactive_taskmanager_lsass_dump
+    on WORKSTATION5.theshire.local: trigger ev-0001 image=C:\windows\system32\taskmgr.exe
+    pid=624.'
+provenance:
+  catalog_id: rdp_interactive_taskmanager_lsass_dump
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/credential_access/host/rdp_interactive_taskmanager_lsass_dump.zip
+  source_sha256: a7761e64c891162e949afebf367084a6dddd2f3dac7b91bce870fcf9f6206fba

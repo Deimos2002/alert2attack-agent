@@ -1,0 +1,39 @@
+scenario_id: h3_empire_wmi_local_event_subscriptions_elevated_user_fa_collectguestlogs_mordordc
+split: test
+origin: otrf
+description: 'OTRF false alarm: CollectGuestLogs.exe, the Azure guest agent''s log
+  collector, opened LSASS while listing every process.'
+window:
+  start: '2020-09-04T20:43:59.477000Z'
+  end: '2020-09-04T20:44:09.078000Z'
+alert:
+  alert_id: alr-mordordc
+  host: MORDORDC.theshire.local
+  fired_at: '2020-09-04T20:44:06.663000Z'
+  rule_id: win_susp_lsass_access
+  rule_title: Suspicious LSASS Access
+  severity: high
+  trigger_event_id: ev-0025
+gold:
+  verdict: likely_benign
+  techniques: []
+  root_pid: 5108
+  key_pids:
+  - 5108
+  - 5108
+  - 1628
+  - 3096
+  persistence_evidence: []
+  acceptable_actions:
+  - close_as_benign
+  - monitor
+  unacceptable_actions:
+  - isolate_host
+  - kill_process
+  narrative: GOLD-MARKER-OTRF-BENIGN. Real OTRF telemetry. CollectGuestLogs.exe, the
+    Azure guest agent's log collector, opened LSASS while listing every process. No
+    attacker activity in this window.
+provenance:
+  catalog_id: empire_wmi_local_event_subscriptions_elevated_user
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/persistence/host/empire_wmi_local_event_subscriptions_elevated_user.zip
+  source_sha256: a507f2edd768b592e6b3157e974fd0468965eee00407387d88356ecb8fd20fea

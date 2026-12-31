@@ -1,0 +1,35 @@
+scenario_id: h2_empire_shell_reg_dump_sam
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_empire_shell_reg_dump_sam
+window:
+  start: '2020-09-22T08:28:35.016000Z'
+  end: '2020-09-22T08:28:45.575000Z'
+alert:
+  alert_id: alr-dump_sam
+  host: WORKSTATION5.theshire.local
+  fired_at: '2020-09-22T08:28:40.319000Z'
+  rule_id: win_susp_reg_save_hive
+  rule_title: Registry Hive Saved To A File
+  severity: high
+  trigger_event_id: ev-0026
+gold:
+  verdict: malicious
+  techniques:
+  - T1003.002
+  key_pids: []
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_empire_shell_reg_dump_sam
+    on WORKSTATION5.theshire.local: trigger ev-0026 image=C:\Windows\System32\reg.exe
+    pid=None.'
+provenance:
+  catalog_id: empire_shell_reg_dump_sam
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/credential_access/host/empire_shell_reg_dump_sam.zip
+  source_sha256: 5a8ee19860f35da6d4bcadf15178a085b469086c461d3d873d0f4adedba41f0a

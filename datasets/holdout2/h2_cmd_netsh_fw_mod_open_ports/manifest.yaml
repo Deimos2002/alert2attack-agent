@@ -1,0 +1,37 @@
+scenario_id: h2_cmd_netsh_fw_mod_open_ports
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_cmd_netsh_fw_mod_open_ports
+window:
+  start: '2020-10-21T04:19:04.401000Z'
+  end: '2020-10-21T04:19:09.027000Z'
+alert:
+  alert_id: alr-en_ports
+  host: WORKSTATION5
+  fired_at: '2020-10-21T04:19:04.410000Z'
+  rule_id: win_firewall_rule_added
+  rule_title: Firewall Rule Added With Netsh
+  severity: high
+  trigger_event_id: ev-0008
+gold:
+  verdict: malicious
+  techniques:
+  - T1562.004
+  root_pid: 10188
+  key_pids:
+  - 10188
+  - 10188
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_cmd_netsh_fw_mod_open_ports
+    on WORKSTATION5: trigger ev-0008 image=C:\Windows\System32\netsh.exe pid=10188.'
+provenance:
+  catalog_id: cmd_netsh_fw_mod_open_ports
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/defense_evasion/host/cmd_netsh_fw_mod_open_ports.zip
+  source_sha256: 3d887b38c6a92892f950029f40114fe4598a798ad20453671dbe3d111b9ce4a2

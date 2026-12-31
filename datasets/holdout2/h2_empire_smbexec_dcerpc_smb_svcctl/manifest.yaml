@@ -1,0 +1,36 @@
+scenario_id: h2_empire_smbexec_dcerpc_smb_svcctl
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_empire_smbexec_dcerpc_smb_svcctl
+window:
+  start: '2020-09-20T06:57:47.973000Z'
+  end: '2020-09-20T06:57:49.022000Z'
+alert:
+  alert_id: alr-b_svcctl
+  host: WORKSTATION6.theshire.local
+  fired_at: '2020-09-20T06:57:48.024000Z'
+  rule_id: win_powershell_encoded_command
+  rule_title: Suspicious Encoded PowerShell Command Line
+  severity: high
+  trigger_event_id: ev-0017
+gold:
+  verdict: malicious
+  techniques:
+  - T1021.002
+  - T1059.001
+  key_pids: []
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_empire_smbexec_dcerpc_smb_svcctl
+    on WORKSTATION6.theshire.local: trigger ev-0017 image=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    pid=None.'
+provenance:
+  catalog_id: empire_smbexec_dcerpc_smb_svcctl
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/lateral_movement/host/empire_smbexec_dcerpc_smb_svcctl.zip
+  source_sha256: c0fc435c9ce0ecdc7cd57b4055977b949ac6b1cae9d7f4ce7aa0f0e5eae7d7f1

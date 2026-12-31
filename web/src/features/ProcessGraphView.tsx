@@ -26,7 +26,7 @@ function ProcBox({
       title={proc.image ?? undefined}
       style={{ ...delay(step * 140), background: tone }}
       className={`rise shrink-0 self-start rounded-lg @min-[46rem]:self-auto px-4 py-3 text-left transition duration-300 ease-out active:scale-[0.98] ${
-        tone ? "text-ink hover:brightness-110" : "bg-raised hover:bg-[#343b3b]"
+        tone ? "text-ink hover:brightness-110" : "bg-raised hover:bg-pressed"
       } ${selected ? "ring-1 ring-accent ring-offset-2 ring-offset-ink" : ""}`}
     >
       <span className={`mono block text-[15px] font-semibold ${tone ? "" : "text-accent"}`}>

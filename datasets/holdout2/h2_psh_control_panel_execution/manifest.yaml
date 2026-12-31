@@ -1,0 +1,38 @@
+scenario_id: h2_psh_control_panel_execution
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_psh_control_panel_execution
+window:
+  start: '2020-10-22T05:31:10.660000Z'
+  end: '2020-10-22T05:31:13.770000Z'
+alert:
+  alert_id: alr-xecution
+  host: WORKSTATION5
+  fired_at: '2020-10-22T05:31:10.878000Z'
+  rule_id: win_susp_rundll32
+  rule_title: Suspicious Rundll32 Execution
+  severity: high
+  trigger_event_id: ev-0003
+gold:
+  verdict: malicious
+  techniques:
+  - T1218.002
+  root_pid: 3632
+  key_pids:
+  - 3632
+  - 8140
+  - 7256
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_psh_control_panel_execution
+    on WORKSTATION5: trigger ev-0003 image=C:\Windows\System32\rundll32.exe pid=8140.'
+provenance:
+  catalog_id: psh_control_panel_execution
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/defense_evasion/host/psh_control_panel_execution.zip
+  source_sha256: d0c6ab023cb7c9db716dce58f68658d7ab25e7c8ebaaa6fe851a2fa01c55555a

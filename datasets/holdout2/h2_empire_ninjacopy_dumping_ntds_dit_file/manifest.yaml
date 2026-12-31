@@ -1,0 +1,40 @@
+scenario_id: h2_empire_ninjacopy_dumping_ntds_dit_file
+split: test
+origin: otrf
+description: OTRF-derived boxed case for h2_empire_ninjacopy_dumping_ntds_dit_file
+window:
+  start: '2023-07-18T14:52:04.328000Z'
+  end: '2023-07-20T00:34:20.804000Z'
+alert:
+  alert_id: alr-dit_file
+  host: DC01.pandalab.com
+  fired_at: '2023-07-20T00:33:01.648000Z'
+  rule_id: win_powershell_encoded_command
+  rule_title: Suspicious Encoded PowerShell Command Line
+  severity: high
+  trigger_event_id: ev-0007
+gold:
+  verdict: malicious
+  techniques:
+  - T1003.003
+  - T1059.001
+  root_pid: 5728
+  key_pids:
+  - 5728
+  - 6448
+  - 6592
+  persistence_evidence: []
+  acceptable_actions:
+  - isolate_host
+  - kill_process
+  - collect_script
+  - escalate
+  unacceptable_actions:
+  - close_as_benign
+  narrative: 'GOLD-MARKER-OTRF. OTRF-derived scenario h2_empire_ninjacopy_dumping_ntds_dit_file
+    on DC01.pandalab.com: trigger ev-0007 image=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    pid=6448.'
+provenance:
+  catalog_id: empire_ninjacopy_dumping_ntds_dit_file
+  source_url: https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/credential_access/host/empire_ninjacopy_dumping_ntds_dit_file.zip
+  source_sha256: 89bf86818a94eb093c8cc22482ea768b2595a807e86f8d557a44ce4c71bbe8c1
