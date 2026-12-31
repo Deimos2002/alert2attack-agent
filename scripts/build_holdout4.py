@@ -28,7 +28,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from build_holdout2 import zip_events
+from build_holdout2 import has_payload, zip_events
 from evtx import PyEvtxParser
 
 from alert2attack.dataset.build import _reads_memory, build_scenario_from_records, sha256_file, write_scenario_dir
@@ -128,7 +128,7 @@ def main(root: Path) -> None:
                     fired = next(e for e in scenario.events if e.event_id == scenario.alert.trigger_event_id)
                     assert rule_matches(rule, fired), f"{scenario.scenario_id}: the alert does not fire on its trigger"
                     folder = write_scenario_dir(scenario, OUT / scenario.scenario_id)
-                    if any("-enc" in (e.command_line or e.parent_command_line or "").lower() for e in scenario.events):
+                    if has_payload(folder):
                         zip_events(folder)
                     label = "false alarm" if why else "attack"
                     print(f"{label:11} {len(scenario.events):2} events {scenario.scenario_id} {program} {path.name}")

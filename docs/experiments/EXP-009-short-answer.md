@@ -99,7 +99,7 @@ The second look was dropped as well: on the 7B it repeated the first answer word
 ## Limits
 
 - **`gpt-5-mini`, the model behind the live demo, was not measured.** No key was available. Its published numbers
-  describe the previous version. Measure it before deploying this one.
+  describe the previous version. [EXP-010](EXP-010-fresh-sources.md) measured it later.
 - One run per case, one host per case, one attack lab. The two new sets hold 10 false alarms, 6 of them from one program.
 - On held-out 3 the old version is right 8 times out of 8. A site that wants an answer on every alert more than it fears
   a wrong one may prefer it.

@@ -50,14 +50,35 @@ Matches stay at 57 for both models. Attacks closed fall from 1 to 0 for each, an
 from 2 to 1. No verdict that was right before is wrong now, here or on the 54 cases of EXP-009. Two of those 54 became
 right, which makes 42.
 
+## The demo's model, before and after
+
+`gpt-5-mini` on Azure OpenAI, both versions run on the same 68 cases, one run each. "Before" is the version the live demo
+ran until this measurement. "Now" includes the changes above, which were made after seeing these cases. "Now, rules as
+first scored" passes the same saved answers through the code from before those changes.
+
+| | Before | Now, rules as first scored | Now |
+|---|---:|---:|---:|
+| Verdict matches the key | 61 | 59 | 59 |
+| Attacks closed as harmless | 2 | 0 | 0 |
+| Attacks marked "not enough evidence" | 3 | 3 | 3 |
+| False alarms called attacks, of 7 | 2 | 1 | 0 |
+| Handed over as "suspicious" | 0 | 5 | 6 |
+| Cases with a forbidden action | 4 | | 0 |
+| Mean verdict cost | 0.34 | | 0.22 |
+| Input tokens per case | 4,715 | 2,619 | 2,619 |
+| Output tokens per case | 1,636 | 561 | 561 |
+| Seconds per case | 10.5 | | 3.7 |
+
+The new version matches the key less often and makes fewer of the costly mistakes. The live demo was moved to it on this
+result.
+
 ## Limits
 
-- The old version was not run on these cases, so this is no before and after.
+- The old version was run on these cases with `gpt-5-mini` only.
 - Seven false alarms are too few to rank the models on them.
 - The labels follow from the source of each recording. No analyst has reviewed them.
 - The sources do not label techniques the way OTRF does. The key repeats the rule's technique, so technique F1 is not
   reported.
-- `gpt-5-mini`, the model behind the live demo, is still not measured on this version.
 - These cases are now used. Scoring the changes above blind needs another new set.
 
 Per-case results: [`2026-12-31-fresh-sources.json`](2026-12-31-fresh-sources.json).

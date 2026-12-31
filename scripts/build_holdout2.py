@@ -13,6 +13,7 @@ before any model saw it, by these rules:
   Defender writing its own Run key is left out too: the same window shows it recording exclusions for .exe and .ps1.
 """
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -212,6 +213,11 @@ FALSE_ALARMS: dict[tuple[str, str], tuple[str, str, str, str, str]] = {
 }
 
 
+def has_payload(folder: Path) -> bool:
+    """An encoded command anywhere in the log. Antivirus blocks these files on sight."""
+    return re.search(r"(?i)-enc|[a-z0-9+/]{200}", (folder / "events.jsonl").read_text(encoding="utf-8")) is not None
+
+
 def zip_events(folder: Path) -> None:
     """Logs with a live payload ship as the repository's other samples do: zipped, password "infected"."""
     subprocess.run(
@@ -264,7 +270,7 @@ def build(archive: Path, name: str, tactic: str, host: str, rule_slug: str, imag
     fired = next(e for e in scenario.events if e.event_id == scenario.alert.trigger_event_id)
     assert rule_matches(rule, fired), f"{scenario.scenario_id}: the alert does not fire on its own trigger"
     folder = write_scenario_dir(scenario, OUT / scenario.scenario_id)
-    if any("-enc" in (e.command_line or e.parent_command_line or "").lower() for e in scenario.events):
+    if has_payload(folder):
         zip_events(folder)
     print(f"{scenario.gold.verdict if scenario.gold else '':14} {scenario.scenario_id}: {len(scenario.events)} events")
 
