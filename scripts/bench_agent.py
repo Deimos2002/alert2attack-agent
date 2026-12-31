@@ -21,6 +21,7 @@ from typing import Any
 
 from alert2attack.agent.investigator import Investigator
 from alert2attack.agent.llm import ChatResponse, ollama_from_env
+from alert2attack.agent.teacher import teacher_chat
 from alert2attack.domain.casefile import CaseFile
 from alert2attack.domain.scenario import SCENARIOS_ROOT, Scenario, iter_scenario_dirs, load_scenario
 from alert2attack.eval.metrics import score_case
@@ -124,14 +125,16 @@ def crashed(case: str, run: int, gold: str, seconds: float, llm: Meter, exc: Exc
     return row | {"calls": llm.calls, "faults": {}, "score": score, "error": str(exc), "answers": llm.answers}
 
 
-def run(root: Path, split: str, runs: int, only: str | None, out: Path | None) -> list[dict[str, Any]]:
+def run(
+    root: Path, split: str, runs: int, only: str | None, out: Path | None, model: str = "ollama"
+) -> list[dict[str, Any]]:
     rows = []
     for folder in iter_scenario_dirs(root):
         scenario = load_scenario(folder)
         if scenario.split != split or scenario.gold is None or (only and not re.search(only, scenario.scenario_id)):
             continue
         for n in range(runs):
-            llm = Meter(ollama_from_env())
+            llm = Meter(teacher_chat() if model == "teacher" else ollama_from_env())
             started = perf_counter()
             try:
                 result = Investigator(llm=llm).run_scenario(scenario)
@@ -214,6 +217,7 @@ def main() -> None:
     p.add_argument("--split", default="dev")
     p.add_argument("--runs", type=int, default=1)
     p.add_argument("--only")
+    p.add_argument("--model", choices=["ollama", "teacher"], default="ollama", help="teacher: the hosted model")
     p.add_argument("--out", type=Path)
     p.add_argument("--compare", nargs="+", type=Path)
     args = p.parse_args()
@@ -225,7 +229,7 @@ def main() -> None:
         return
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
-    rows = run(args.root, args.split, args.runs, args.only, args.out)
+    rows = run(args.root, args.split, args.runs, args.only, args.out, args.model)
     print(json.dumps(summary(rows), indent=1))
 
 

@@ -5,12 +5,13 @@ An investigation agent for EDR alerts. Given one alert and a window of host tele
 It is built to assist an analyst, not replace one. The agent recommends and never acts: every recommended action waits for a person to approve or reject it, any claim can be disputed, and the analyst can re-run a case with what they know that the logs do not show.
 
 - **The newest version answers in 6 seconds on a laptop GPU instead of 29**, with 2,213 input tokens instead of 6,065. On 54 cases it closed no attack (before: 5) and called no false alarm an attack (before: 3). It gets there by passing 13 of the 54 to a person as "suspicious", so it matches the answer key less often: 40 against 45. [Report](docs/experiments/EXP-009-short-answer.md)
-- **On 68 newer cases from other labs it did worse.** Scored blind, the local 7B closed one real attack and called 2 of 7 false alarms attacks. The hosted `gpt-6-luna` also closed one attack and called no false alarm an attack. Each matched the key 57 times; calling everything an attack would have matched 61. The checks that let those two attacks through have been tightened since. [Report](docs/experiments/EXP-010-fresh-sources.md)
+- **On 68 newer cases from other labs it did worse.** Scored blind, the local 7B closed one real attack and called 2 of 7 false alarms attacks. The hosted `gpt-6-luna` also closed one attack and called no false alarm an attack. Each matched the key 57 times; calling everything an attack would have matched 61. The checks that let those two attacks through have been tightened since.
+- **With `gpt-5-mini`, the live demo's model, it makes fewer costly mistakes than the version before it** on those same 68 cases: attacks closed 2 to 0, false alarms called attacks 2 to 0, 10.5 seconds to 3.7. It matches the key 59 times against 61, because it passes 6 cases to a person. The rules had been adjusted on these cases; without that, one false alarm is still called an attack. [Report](docs/experiments/EXP-010-fresh-sources.md)
 - **36 of 39** right verdicts on held-out cases for the version before it, with the hosted `gpt-5-mini` behind the live demo (three runs of 13 cases), and **12 of 13** with a local 7B model. Neither recommended an action the answer key forbids.
 - In that version, reading the whole case in one call uses about **5,600 input tokens per alert instead of 20,900**, and 13 seconds instead of 38, at the same held-out accuracy.
 - These cases are easy to classify: a three-line rule gets all 13 held-out verdicts right. [How far to trust this](docs/experiments/EXP-008-one-call-read.md#how-far-to-trust-this) says what the numbers do and do not show.
 
-**[Live demo](https://alert2attack-demo.ashyisland-fb3eded8.italynorth.azurecontainerapps.io)**: open one of the four finished sample cases and approve, reject or dispute what the agent wrote, or press Run investigation for a live run (about 15 seconds, 20 a day).
+**[Live demo](https://alert2attack-demo.ashyisland-fb3eded8.italynorth.azurecontainerapps.io)**: open one of the four finished sample cases and approve, reject or dispute what the agent wrote, or press Run investigation for a live run (about 10 seconds, 20 a day).
 
 ![A finished case in the console: the verdict and why, what to do with Approve and Reject on each step, and the event that raised the alert](docs/img/case.png)
 
@@ -81,7 +82,7 @@ The model names what was done, in about 240 tokens, and code works out the rest 
 
 - **The rules changed after the held-out cases were scored**, so "now" is not a blind score there. The blind ones, 20 of 25 and 5 of 8, are in the report, with four false alarms called attacks.
 - **These numbers do not carry over to other recordings.** [`EXP-010`](docs/experiments/EXP-010-fresh-sources.md) scored 68 cases from other labs and found a closed attack and false alarms called attacks. The rules changed again after that, so this table describes the code before those changes.
-- **It has not been measured with `gpt-5-mini`.** The live demo runs on that model, so measure it before deploying this version there.
+- **The live demo runs this version with `gpt-5-mini`**, measured in [`EXP-010`](docs/experiments/EXP-010-fresh-sources.md).
 
 What each part is worth, and the limits: [`EXP-009`](docs/experiments/EXP-009-short-answer.md).
 
@@ -350,8 +351,8 @@ Each experiment is one hypothesis, one method, a measured result and a decision.
 | EXP-006 | Do evidence-grounded technique candidates fix the under-called attacks? | Dev 0.39 to 0.72 and held-out test 0.50 to 0.90, safety unchanged, on a 28-scenario subset |
 | EXP-007 | On the same 10 held-out cases, does the demo's hosted `gpt-5-mini` beat the local 7B? | Same verdict accuracy (0.90) and cost; better key-process recall (1.00 vs 0.75) and acceptable actions (0.90 vs 0.40), with more tool calls |
 | EXP-008 | Can one read of the whole case replace the tool loop, for a fraction of the tokens? | Yes: about a quarter of the input tokens and a third of the time, at the same held-out accuracy (0.92). The cases were rebuilt first, so earlier rows are not comparable. [Report](docs/experiments/EXP-008-one-call-read.md) |
-| EXP-009 | Can a short answer that code checks cost less without closing more attacks? | Yes on the 7B: a third of the input tokens, a fifth of the time, no attack closed on 54 cases. It passes 13 to a person, so exact matches fell from 45 to 40. Not measured on `gpt-5-mini`. [Report](docs/experiments/EXP-009-short-answer.md) |
-| EXP-010 | Does that hold on recordings from other labs, and does a hosted model do better? | Not fully. On 68 cases the 7B and `gpt-6-luna` each matched 57 and closed one attack. `gpt-6-luna` cleared all 7 false alarms, the 7B 3. [Report](docs/experiments/EXP-010-fresh-sources.md) |
+| EXP-009 | Can a short answer that code checks cost less without closing more attacks? | Yes on the 7B: a third of the input tokens, a fifth of the time, no attack closed on 54 cases. It passes 13 to a person, so exact matches fell from 45 to 40. [Report](docs/experiments/EXP-009-short-answer.md) |
+| EXP-010 | Does that hold on recordings from other labs, and does a hosted model do better? | Not fully. On 68 cases the 7B and `gpt-6-luna` each matched 57 and closed one attack. `gpt-6-luna` cleared all 7 false alarms, the 7B 3. On `gpt-5-mini`, old to new: attacks closed 2 to 0, matches 61 to 59. [Report](docs/experiments/EXP-010-fresh-sources.md) |
 
 ## What is not solved
 
