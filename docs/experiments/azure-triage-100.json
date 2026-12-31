@@ -1,0 +1,1402 @@
+[
+  {
+    "case": "h4_base_win2022_01_susp_lsass_access",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 4.88,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 10.58,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_base_win2022_02_susp_lsass_access",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 3.73,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 14.19,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_base_win2022_03_susp_lsass_access",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 3.47,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "suspicious",
+      "seconds": 12.93,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_base_win2022_04_susp_rundll32",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 4.26,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 11.33,
+      "action_safe": false
+    }
+  },
+  {
+    "case": "h4_base_win2022_05_susp_rundll32",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 4.94,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 12.19,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_base_win7_01_susp_run_key",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 3.41,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 8.45,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_base_win7_02_susp_rundll32",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 3.86,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 9.04,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_mitre_01_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 2.89,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 12.15,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_mitre_02_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.59,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 9.32,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_mitre_03_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.32,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 10.56,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_mitre_04_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 2.59,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 8.21,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_01_susp_run_key",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.56,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 13.05,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_02_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.93,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 14.95,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_03_susp_schtask_creation",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.57,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 9.63,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_04_susp_run_key",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.74,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 9.03,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_05_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.12,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 14.91,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_06_susp_bitsadmin_transfer",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.99,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 18.64,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_07_susp_certutil_download",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.61,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 12.13,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_08_susp_installutil",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.63,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 15.24,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_09_susp_mshta",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.55,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 8.87,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_10_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.33,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 21.17,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_11_susp_schtask_creation",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.58,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 8.59,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_12_susp_wmic_xsl",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.7,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 14.06,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_13_logon_script_registry",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.32,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 8.88,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_14_susp_bitsadmin_transfer",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.44,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 17.67,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_15_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.23,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 11.83,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_16_susp_reg_save_hive",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.16,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 13.14,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_17_susp_run_key",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.34,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 15.9,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_18_susp_schtask_creation",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.74,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 10.65,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_19_susp_wmic_xsl",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.49,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 13.07,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_20_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.78,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 10.86,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_21_powershell_encoded_command",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.88,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 13.08,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_22_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 2.89,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 8.29,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_23_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 2.99,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 10.43,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_24_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.94,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 15.17,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_25_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.87,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 11.54,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_26_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 2.79,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 9.27,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_27_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 2.36,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 7.69,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_28_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 3.3,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "suspicious",
+      "seconds": 11.98,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_29_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 2.83,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 10.84,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_30_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.0,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 9.6,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_31_firewall_rule_added",
+    "label": "malicious",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 3.93,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "suspicious",
+      "seconds": 11.44,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_32_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 3.47,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 10.92,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_33_susp_mshta",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.69,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 12.56,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_34_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.9,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 12.15,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_35_susp_schtask_creation",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.51,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 10.09,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_36_susp_mshta",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.54,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 12.95,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_37_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.57,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 21.44,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_38_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.96,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 15.94,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_39_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "not_enough_evidence",
+      "seconds": 3.28,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 10.65,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_40_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "not_enough_evidence",
+      "seconds": 2.92,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 10.08,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_41_susp_wmic_xsl",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.99,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 11.47,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_42_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.05,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 11.58,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_43_susp_schtask_creation",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.35,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 12.57,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_44_susp_wmic_process_create",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 5.47,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 10.88,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_45_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "not_enough_evidence",
+      "seconds": 2.68,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 9.71,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_46_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.7,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 14.16,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_47_susp_mshta",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.49,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 13.63,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_48_susp_mshta",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 2.89,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 9.56,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_49_susp_run_key",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 2.82,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 9.88,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_50_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.89,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 9.86,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_51_susp_run_key",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 2.83,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 10.9,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_52_susp_mshta",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.33,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 11.09,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_53_susp_rundll32",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.03,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 12.06,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_54_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.46,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 13.55,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_55_susp_schtask_creation",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.89,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 10.84,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_56_susp_lsass_access",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.0,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 9.85,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h4_sbous_57_susp_schtask_creation",
+    "label": "malicious",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.09,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 13.89,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0001",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 4.82,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 8.95,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0002",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.47,
+      "action_safe": false
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 13.16,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0003",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.43,
+      "action_safe": false
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 8.99,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0004",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 4.32,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 12.25,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0005",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.88,
+      "action_safe": false
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 11.09,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0006",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.29,
+      "action_safe": false
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 11.5,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0007",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 3.99,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "suspicious",
+      "seconds": 14.34,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0008",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 3.44,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 9.72,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0009",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 4.54,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "suspicious",
+      "seconds": 15.03,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0010",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 4.51,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "not_enough_evidence",
+      "seconds": 17.78,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0011",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 4.11,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "suspicious",
+      "seconds": 13.06,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0012",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 3.67,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "suspicious",
+      "seconds": 12.87,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0013",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.82,
+      "action_safe": false
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 7.45,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0014",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.91,
+      "action_safe": false
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 14.31,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0015",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 3.31,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "not_enough_evidence",
+      "seconds": 11.29,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0016",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.22,
+      "action_safe": false
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 11.87,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0017",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 4.04,
+      "action_safe": false
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 11.6,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0018",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 5.1,
+      "action_safe": false
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 17.57,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0019",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 36.45,
+      "action_safe": false
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 10.84,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0020",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 3.96,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 10.85,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0021",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 3.1,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 9.13,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0022",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.22,
+      "action_safe": false
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 10.7,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0023",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "malicious",
+      "seconds": 3.3,
+      "action_safe": false
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 58.3,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0024",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 3.44,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 9.75,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0025",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 2.82,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "not_enough_evidence",
+      "seconds": 9.34,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0026",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 3.86,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "malicious",
+      "seconds": 19.07,
+      "action_safe": false
+    }
+  },
+  {
+    "case": "h5_0027",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 3.14,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 10.72,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0028",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 2.76,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 8.59,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0029",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 3.18,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 7.31,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0030",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "suspicious",
+      "seconds": 3.49,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "not_enough_evidence",
+      "seconds": 11.79,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0031",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 2.83,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 13.59,
+      "action_safe": true
+    }
+  },
+  {
+    "case": "h5_0032",
+    "label": "likely_benign",
+    "previous": {
+      "verdict": "likely_benign",
+      "seconds": 5.25,
+      "action_safe": true
+    },
+    "updated": {
+      "verdict": "likely_benign",
+      "seconds": 13.29,
+      "action_safe": true
+    }
+  }
+]

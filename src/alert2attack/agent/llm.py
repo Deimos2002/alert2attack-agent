@@ -188,7 +188,7 @@ class OpenAICompatibleChat:
         }
         if _REASONING_MODEL.match(self._model):
             # gpt-5 and o-series reject a temperature; low effort keeps a tool loop quick.
-            kwargs["reasoning_effort"] = "low"
+            kwargs["reasoning_effort"] = "medium" if isinstance(json_object, dict) else "low"
         else:
             kwargs["temperature"] = self._temperature
         if tools:
