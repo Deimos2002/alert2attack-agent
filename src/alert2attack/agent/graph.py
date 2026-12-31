@@ -492,7 +492,9 @@ class InvestigationGraph:
         if floored.verdict is not filtered.verdict:
             reasons.append(floor_reason(floored, self.ctx.knowledge))
         capped = self._lever(
-            "thin_window", floored, apply_thin_window_ceiling(floored, events)
+            "thin_window", floored, apply_thin_window_ceiling(
+                floored, events, trigger=self._trigger() if read_all else None
+            )
         )
         if capped.verdict is not floored.verdict:
             reasons = ["only the start of the process was recorded, so there is no way to see what it did next"]

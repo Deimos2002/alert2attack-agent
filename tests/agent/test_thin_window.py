@@ -64,6 +64,34 @@ def test_ceiling_leaves_full_window_and_existing_nee() -> None:
     assert apply_thin_window_ceiling(nee, [_pc("ev-0001", 10076)]).verdict is Verdict.NOT_ENOUGH_EVIDENCE
 
 
+def test_thin_window_distinguishes_a_child_from_an_unrelated_start() -> None:
+    trigger = _pc("ev-0001", 10)
+    child = _pc("ev-0002", 11).model_copy(update={"ppid": 10, "parent_image": trigger.image})
+    cf = CaseFile(verdict="malicious", confidence="high", summary="Follow-on execution.")
+    assert apply_thin_window_ceiling(cf, [trigger, child], trigger=trigger) is cf
+    benign = cf.model_copy(update={"verdict": Verdict.LIKELY_BENIGN})
+    assert apply_thin_window_ceiling(benign, [trigger, child], trigger=trigger).verdict is Verdict.NOT_ENOUGH_EVIDENCE
+    unrelated = child.model_copy(update={"parent_image": "another.exe"})
+    assert apply_thin_window_ceiling(cf, [trigger, unrelated], trigger=trigger).verdict is Verdict.NOT_ENOUGH_EVIDENCE
+
+
+def test_proxy_attempt_requires_matching_parent_and_executable_argument() -> None:
+    parent = _pc("ev-0001", 10).model_copy(update={"image": r"C:\Windows\System32\cmd.exe"})
+    trigger = _pc("ev-0002", 11).model_copy(
+        update={
+            "ppid": 10,
+            "parent_image": parent.image,
+            "image": r"C:\Windows\System32\rundll32.exe",
+            "command_line": r'rundll32.exe example.dll,Function "C:\Tools\sample.exe"',
+        }
+    )
+    cf = CaseFile(verdict="malicious", confidence="high", summary="Attempted execution.")
+    assert apply_thin_window_ceiling(cf, [parent, trigger], trigger=trigger) is cf
+    for update in ({"ppid": 99}, {"command_line": "rundll32.exe example.dll,Function"}):
+        other = trigger.model_copy(update=update)
+        assert apply_thin_window_ceiling(cf, [parent, other], trigger=other).verdict is Verdict.NOT_ENOUGH_EVIDENCE
+
+
 def test_ceiling_beats_verdict_floor_on_thin_t1218() -> None:
     kb = KnowledgeBase.load_default()
     cf = CaseFile(

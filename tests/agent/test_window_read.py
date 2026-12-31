@@ -393,6 +393,52 @@ def test_switch(monkeypatch, value: str, expected: bool) -> None:
 
 
 @pytest.mark.parametrize(
+    ("ids", "expected"),
+    [
+        (["ev-0001"], "suspicious"),
+        (["ev-0001", "ev-0001"], "suspicious"),
+        (["ev-0001", "ev-9999"], "suspicious"),
+        (["ev-0002", "ev-0003"], "suspicious"),
+        (["ev-0001", "ev-0002"], "malicious"),
+    ],
+)
+def test_attempt_needs_trigger_and_distinct_citable_event(
+    downloader_scenario: Scenario, ids: list[str], expected: str
+) -> None:
+    events = downloader_scenario.events
+    answer = {"events": [{"id": eid} for eid in ids], "act": "attempted_abuse", "summary": "Attempt recorded."}
+    result = expand(answer, events, events[0], {"T1003.001": events[0].event_id})
+    assert result["verdict"].value == expected
+    assert "Stolen passwords" not in result["summary"]
+
+
+def test_remote_startup_requires_cited_execution_and_attributes_the_right_write(downloader_scenario: Scenario) -> None:
+    trigger = downloader_scenario.events[0].model_copy(
+        update={
+            "kind": EventKind.REGISTRY_SET,
+            "image": SYS + "powershell.exe",
+            "target_path": r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Example",
+            "details": "app.exe",
+        }
+    )
+    other = trigger.model_copy(
+        update={
+            "event_id": "ev-0002",
+            "target_path": r"HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce\Update",
+            "details": "IEX DownloadString https://example.invalid",
+        }
+    )
+    answer = {"events": [{"id": trigger.event_id}, {"id": other.event_id}], "act": "normal_work"}
+    result = expand(answer, [trigger, other], trigger, {})
+    assert result["verdict"].value == "malicious"
+    assert result["scope"]["persistence"][0]["evidence"] == [other.event_id]
+    uncited = expand(answer, [trigger, other], trigger, {}, {trigger.event_id})
+    assert uncited["verdict"].value == "suspicious"
+    plain = other.model_copy(update={"details": "https://example.invalid"})
+    assert expand(answer, [trigger, plain], trigger, {})["verdict"].value == "suspicious"
+
+
+@pytest.mark.parametrize(
     ("parent", "child", "expected"),
     [
         (SYS + "svchost.exe", SYS + "conhost.exe", "likely_benign"),

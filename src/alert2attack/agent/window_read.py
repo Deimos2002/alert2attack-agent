@@ -81,6 +81,12 @@ ACTS: dict[str, tuple[Verdict, str, str]] = {
         "ran or prepared something on another machine",
         "This is how an attacker moves from one machine to the next.",
     ),
+    "attempted_abuse": (
+        Verdict.MALICIOUS,
+        "linked events or explicit command arguments show an attempted security violation, "
+        "even if its outcome is unknown",
+        "The recording shows the attempt; its outcome is unknown.",
+    ),
     "unexplained": (
         Verdict.SUSPICIOUS,
         "no ordinary explanation, and none of the acts above",
@@ -121,8 +127,33 @@ C:\\Windows\\System32.
     + "".join(f"  {name}: {meaning}\n" for name, (_, meaning, _) in ACTS.items())
     + """\
   Name what was done, whoever did it: an administrator who saves the SAM still copied_passwords, and turning off
-  logging still weakened_defences. What Windows or installed
-  software started, with no outside script, address or file in its command, is normal_work.
+  logging still weakened_defences. Judge the trigger in its process tree. A Run key, scheduled task or firewall
+  rule is a mechanism, not a verdict. Read its full target and arguments. If the events show a software install,
+  update or repair and the change starts or configures that same product, choose normal_work. This includes
+  an application registering its own startup switch and a package scheduling its own setup to finish after reboot.
+  Cite the evidence tying the change to the product. A vendor-looking name, a familiar folder, or an unrelated
+  installer on the same host is not such evidence. Check for a different payload, interpreter or remote destination.
+  For process access, distinguish permission to read memory from an actual dump. Use normal_work only if the
+  actor's recorded activity explains the access; use unexplained when it does not. A credential tool, dump file
+  or a script collecting credentials is evidence for copied_passwords.
+- context: before classifying the act, decide whether the events actually demonstrate a routine workflow. Name
+  the independently recorded step and cite it along with the trigger in events. Use routine only if that step
+  explains this trigger, including its target and arguments. Distinguish an app-specific setup change from opening
+  remote access, running a different payload, or disabling protection. If the evidence is missing or conflicting
+  use unconfirmed.
+  Evaluate the attempt independently of its outcome. Use attempted_abuse only when you can identify the
+  operation AND a concrete piece of evidence for hostile use (for example impersonation, an unexpected script
+  performing a sensitive operation, or one utility redirecting execution into an unrelated executable).
+  Cite both. Opening a handle, an unknown filename, a rare command or a network connection alone is insufficient.
+  When independent events explain the trigger as routine, select normal_work and describe the mechanism in the
+  summary. Reserve set_up_autostart for unexplained or hostile persistence, not all autostart writes. Reserve
+  weakened_defences for reducing protection, not every scoped application firewall rule. Reserve copied_passwords
+  for evidence beyond the access permission. If the observed workflow does not explain the alert, say so.
+  Classify the observed process chain, not every hypothetical use of its permissions. For example, distinguish a
+  service enumerating processes during startup from a credential collector targeting LSASS. In a short recording,
+  an explicit command can show an attempted action without proving its success. Never infer successful theft
+  just from a requested handle. Conversely, an installer label does not explain changing remote login policy
+  or an executable using another program to launch an unrelated payload.
 - confidence: low, medium or high.
 - summary: what happened, in 1 or 2 sentences.
 Write for a colleague who has to act now: plain, short sentences that say which program did what to what. State what was
@@ -140,6 +171,7 @@ def answer_schema(event_ids: Sequence[str]) -> dict[str, Any]:
 
     return record(
         events={"type": "array", "minItems": 1, "maxItems": 4, "items": record(id=event, text=text)},
+        context={"type": "string", "enum": ["routine", "unconfirmed"]},
         act={"type": "string", "enum": list(ACTS)},
         confidence={"type": "string", "enum": ["low", "medium", "high"]},
         summary=text | {"maxLength": 500},
@@ -384,6 +416,18 @@ def window_user(
         about.append(f"What the rule looks for: {rule.get('description', '')}")
         if rule.get("falsepositives"):
             about.append(f"Known false alarms: {'; '.join(rule['falsepositives'])}")
+    # Microsoft Learn: win32/setupapi/run-and-runonce-registry-keys and sysinternals/downloads/sysmon.
+    # Reference facts describe the mechanism; they are not observations about this host.
+    if trigger.get("kind") == "registry_set":
+        about.append(
+            "Windows reference: Run starts a program at logon. RunOnce is meant for transient tasks "
+            "such as finishing application setup. The entry alone does not distinguish setup from persistence."
+        )
+    elif trigger.get("kind") == "process_access":
+        about.append(
+            "Sysmon reference: event 10 records one process opening another. Diagnostic utilities also "
+            "generate these events. Granted access is permission, not a record of bytes copied."
+        )
     return "\n".join(about) + f"\n\nEvents, oldest first:\n{events}" + guidance
 
 
@@ -473,9 +517,40 @@ def expand(
     }
     act = str(answer.get("act"))
     summary = clip_summary_sentences(_plain(answer.get("summary")), max_sentences=2)
-    if act in ACTS and ACTS[act][0] is Verdict.MALICIOUS:
+    if act == "attempted_abuse" and (
+        trigger.event_id not in timeline or len({eid.removeprefix(DECODED_PREFIX) for eid in timeline}) < 2
+    ):
+        act = "unexplained"
+    if act != "attempted_abuse" and act in ACTS and ACTS[act][0] is Verdict.MALICIOUS:
         act = next((_ACT_OF[t[:5]] for t in techniques if t[:5] in _ACT_OF), act)
-    if act == "normal_work" and _hands_on(trigger, events):
+    # ATT&CK T1547.001: an additional logon entry can expose execution hidden by a routine-looking Run write.
+    remote_start = next(
+        (
+            e
+            for e in events
+            if e.kind is EventKind.REGISTRY_SET
+            and e.host == trigger.host
+            and e.event_id in timeline
+            and re.search(r"(?i)\\currentversion\\run(?:once)?\\", e.target_path or "")
+            and re.search(
+                r"(?i)\b(?:iex|invoke-expression)\b.*\b(?:downloadstring|invoke-webrequest)\b.*https?://",
+                e.details or "",
+            )
+        ),
+        None,
+    )
+    persistence = trigger
+    if (
+        trigger.kind is EventKind.REGISTRY_SET
+        and remote_start is not None
+        and trigger.event_id in timeline
+        and (trigger == remote_start or _hands_on(trigger, events))
+        and re.search(r"(?i)\\currentversion\\run(?:once)?\\", trigger.target_path or "")
+    ):
+        act = "set_up_autostart"
+        persistence = remote_start
+        summary = "A recorded logon entry requests remote script content and passes it to a command interpreter."
+    elif act == "normal_work" and _hands_on(trigger, events):
         act = "unexplained"  # a person or a script did this, so a person closes it, not the agent
     elif (act == "copied_passwords" or (act == "normal_work" and _may_have_dumped(trigger, events))) and (
         reader := lsass_reader(trigger, events)
@@ -491,7 +566,7 @@ def expand(
         timeline = {trigger.event_id: entry(trigger.event_id, did)}
     # An answer without a known act has no verdict, fails validation and is asked for again.
     verdict, _, why = ACTS.get(act, (None, "", ""))
-    first = [trigger.event_id]
+    first = [persistence.event_id]
     return {
         **({"verdict": verdict, "summary": f"{summary} {why}".strip()} if verdict else {}),
         "confidence": answer.get("confidence", "low"),
@@ -500,6 +575,8 @@ def expand(
             {"technique_id": t, "evidence": [technique_evidence_id(t), eid]} for t, eid in techniques.items()
         ],
         "scope": {
-            "persistence": [{"text": event_sentence(trigger), "evidence": first}] if act == "set_up_autostart" else []
+            "persistence": [{"text": event_sentence(persistence), "evidence": first}]
+            if act == "set_up_autostart"
+            else []
         },
     }
