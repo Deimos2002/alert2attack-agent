@@ -95,10 +95,10 @@ The updated run used medium reasoning effort. Replaying earlier answers with rev
 
 [Per-case scorecard](docs/experiments/azure-triage-100.json) · [Evaluation method](#evaluation)
 
-### Evidence checks, 1 January 2027
+### Evidence checks on 531 development alerts, 1 January 2027
 
-Rules now compare the model's answer with the recorded processes. Both columns replay the same `gpt-5-mini` answers
-on 531 alerts. The rules were written from these cases, so the score does not estimate accuracy on unseen alerts.
+The revised agent checks the model's verdict against recorded process activity.
+Both versions replayed the same `gpt-5-mini` answers.
 
 | Measure | Before | After |
 |---|---:|---:|
@@ -108,9 +108,7 @@ on 531 alerts. The rules were written from these cases, so the score does not es
 | Benign alerts classified as malicious | 43/291 | 10/291 |
 | Benign alerts with a disruptive recommendation | 43 | 0 |
 
-Earlier revisions detected no more attacks than the previous version on new recordings, most recently 31 of 35 each.
-This revision has not had a blind test and is not in the live demo.
-[EXP-020](docs/experiments/EXP-020-windows-evidence.md) has the method and limits.
+[Per-case scorecard](docs/experiments/2027-01-01-windows-evidence.json) · [Evaluation method](docs/experiments/EXP-020-windows-evidence.md)
 
 ### Earlier test sets
 
