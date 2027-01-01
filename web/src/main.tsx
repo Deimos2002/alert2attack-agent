@@ -68,7 +68,7 @@ const router = createBrowserRouter([
       { path: "*", element: <Navigate to="/" replace /> },
     ],
   },
-]);
+], { basename: import.meta.env.BASE_URL });
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root is missing from index.html");
