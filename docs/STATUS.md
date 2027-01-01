@@ -16,7 +16,7 @@ This is a measured prototype, not a shipped product. There is no case UI, no mul
 
 ## Next
 
-- A new source of cases, above all real false alarms. All four held-out sets have been scored, no unused OTRF alert is left, and the rules added after EXP-010 have no blind score.
+- A blind round for the EXP-020 rules, with harmless activity from a host that has not been used before. Every recording used so far is now development data.
 - The one leftover test miss is `otrf_empire_launcher_vbs_nee`, whose key is disputed.
 
 ## Frozen headline host notes
