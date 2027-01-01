@@ -8,7 +8,8 @@
 Alert2Attack helps security analysts investigate Windows endpoint alerts. Open a case to see
 what ran, why the agent flagged it and what to check next. Select a citation to inspect the recorded event.
 
-[Try the live demo](https://alert2attack-demo.ashyisland-fb3eded8.italynorth.azurecontainerapps.io/) ·
+[See the saved examples](https://deimos2002.github.io/alert2attack-agent/) ·
+[Open the live demo](https://alert2attack-demo.ashyisland-fb3eded8.italynorth.azurecontainerapps.io/) ·
 [Follow an investigation](#investigation-walkthrough) ·
 [Run locally](#getting-started) ·
 [Explore the API](#api)
@@ -16,6 +17,8 @@ what ran, why the agent flagged it and what to check next. Select a citation to 
 ![Dark mode alert queue showing Windows alerts and their triggering commands.](docs/img/queue-dark.png)
 
 [View the queue in light mode](docs/img/queue-light.png)
+
+The saved examples open at once. The live demo sleeps when nobody uses it, so its first page can take up to a minute.
 
 ## Features
 
@@ -33,7 +36,7 @@ what ran, why the agent flagged it and what to check next. Select a citation to 
 
 ## Investigation walkthrough
 
-1. Open the [recorded mshta case](https://alert2attack-demo.ashyisland-fb3eded8.italynorth.azurecontainerapps.io/cases/otrf_cmd_mshta_vbscript_execute_psh).
+1. Open the [recorded mshta case](https://deimos2002.github.io/alert2attack-agent/cases/otrf_cmd_mshta_vbscript_execute_psh).
 2. In the process graph, select the link from `cmd.exe` to `mshta.exe`. The evidence panel shows the process access.
 3. Move one event forward in the timeline. Event `ev-0008` shows `cmd.exe` starting `mshta.exe`.
    Compare the command line with the agent's explanation.
