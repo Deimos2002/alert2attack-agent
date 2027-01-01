@@ -524,7 +524,7 @@ class InvestigationGraph:
                     parts.reverse()  # a rule that stepped back explains itself after the facts
                 summary = clip_summary_sentences(" ".join(p for p in parts if p))
                 lifted = lifted.model_copy(update={"summary": summary})
-            return next_steps(lifted, alert, events, [d for _, d in decoded])
+            return next_steps(lifted, alert, events, [d for _, d in decoded], citable=self.ctx.ledger.ids())
         reconciled = reconcile_summary(lifted, reasons, decoded=bool(decoded))
         by_id = {e.event_id: e for e in events}
         return rewrite_actions(reconciled, alert, by_id, [d for _, d in decoded])

@@ -18,8 +18,9 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any
 
 from alert2attack.agent.lsass_fp import PROCESS_VM_READ, dump_signs
-from alert2attack.agent.next_steps import CORE_PROCESS, chain
+from alert2attack.agent.next_steps import CORE_PROCESS, chain, process_start
 from alert2attack.agent.verdict_summary import split_sentences
+from alert2attack.agent.windows_activity import corroborate, unlinked_transfer
 from alert2attack.domain.casefile import Verdict, clip_summary_sentences
 from alert2attack.domain.events import Event, EventKind
 from alert2attack.domain.evidence import DECODED_PREFIX, technique_evidence_id
@@ -521,6 +522,16 @@ def expand(
         trigger.event_id not in timeline or len({eid.removeprefix(DECODED_PREFIX) for eid in timeline}) < 2
     ):
         act = "unexplained"
+    # Check the model's attribution before a rule's technique can rename a download as code execution.
+    if (
+        act in ("downloaded_file", "ran_outside_code") and trigger.event_id in by_id
+        and unlinked_transfer(trigger, events, timeline, by_id)
+    ):
+        act = "unexplained"
+        summary = "The command names a DLL in System32. The records do not link this launch to the other activity."
+        answer = {**answer, "confidence": "medium"}
+        launch = f"Windows recorded this launch: {_value(trigger.command_line)}"
+        timeline = {trigger.event_id: entry(trigger.event_id, launch)}
     if act != "attempted_abuse" and act in ACTS and ACTS[act][0] is Verdict.MALICIOUS:
         act = next((_ACT_OF[t[:5]] for t in techniques if t[:5] in _ACT_OF), act)
     # ATT&CK T1547.001: an additional logon entry can expose execution hidden by a routine-looking Run write.
@@ -540,6 +551,7 @@ def expand(
         None,
     )
     persistence = trigger
+    finding = corroborate(act, trigger, events)
     if (
         trigger.kind is EventKind.REGISTRY_SET
         and remote_start is not None
@@ -550,6 +562,20 @@ def expand(
         act = "set_up_autostart"
         persistence = remote_start
         summary = "A recorded logon entry requests remote script content and passes it to a command interpreter."
+    elif finding and all(e.event_id in by_id for e in finding[2]):
+        act, summary, records = finding
+        # A model's confidence in a different explanation does not carry over.
+        answer = {**answer, "confidence": "medium"}
+        # Retain selected observations from the same process lifetime, even when the explanation changes.
+        start = process_start(trigger, trigger.pid, trigger.image, events)
+        related = [
+            e for e in by_id.values()
+            if e.event_id in timeline and e not in records and e.pid == trigger.pid
+            and start is not None and process_start(e, e.pid, e.image, events) == start
+        ]
+        timeline = {
+            e.event_id: entry(e.event_id, event_sentence(e)) for e in sorted([*records, *related], key=lambda e: e.ts)
+        }
     elif act == "normal_work" and _hands_on(trigger, events):
         act = "unexplained"  # a person or a script did this, so a person closes it, not the agent
     elif (act == "copied_passwords" or (act == "normal_work" and _may_have_dumped(trigger, events))) and (
