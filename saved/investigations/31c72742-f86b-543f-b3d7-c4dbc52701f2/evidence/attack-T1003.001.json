@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1003.001","kind":"attack_technique","first_seen_tool_seq":3,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1003.001","name":"OS Credential Dumping: LSASS Memory","tactics":["credential-access"],"description":"Reading the memory of lsass.exe to extract credential material."}}

@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1047","kind":"attack_technique","first_seen_tool_seq":4,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1047","name":"Windows Management Instrumentation","tactics":["execution"],"description":"Using WMI to execute commands locally or on remote hosts."}}

@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1218.011","kind":"attack_technique","first_seen_tool_seq":3,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1218.011","name":"System Binary Proxy Execution: Rundll32","tactics":["defense-evasion"],"description":"Using rundll32.exe to execute DLL exports or scripts through a trusted signed binary."}}

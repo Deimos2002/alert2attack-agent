@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1053.005","kind":"attack_technique","first_seen_tool_seq":3,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1053.005","name":"Scheduled Task/Job: Scheduled Task","tactics":["execution","persistence","privilege-escalation"],"description":"Creating or modifying a Windows scheduled task to run code on a schedule or at logon."}}

@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1003.003","kind":"attack_technique","first_seen_tool_seq":3,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1003.003","name":"OS Credential Dumping: NTDS","tactics":["credential-access"],"description":"Accessing or copying the Active Directory NTDS.dit database to extract credentials."}}

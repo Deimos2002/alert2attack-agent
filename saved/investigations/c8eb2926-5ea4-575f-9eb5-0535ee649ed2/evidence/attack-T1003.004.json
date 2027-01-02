@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1003.004","kind":"attack_technique","first_seen_tool_seq":3,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1003.004","name":"OS Credential Dumping: LSA Secrets","tactics":["credential-access"],"description":"Reading LSA secrets, such as service account passwords, from the registry SECURITY hive or from memory."}}

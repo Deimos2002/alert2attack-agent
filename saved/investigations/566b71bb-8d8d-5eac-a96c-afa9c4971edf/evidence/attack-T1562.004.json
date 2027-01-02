@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1562.004","kind":"attack_technique","first_seen_tool_seq":3,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1562.004","name":"Impair Defenses: Disable or Modify System Firewall","tactics":["defense-evasion"],"description":"Disabling the system firewall or adding rules to it, to allow traffic it would block."}}

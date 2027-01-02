@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1562.002","kind":"attack_technique","first_seen_tool_seq":3,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1562.002","name":"Impair Defenses: Disable Windows Event Logging","tactics":["defense-evasion"],"description":"Disabling or modifying Windows event logging to hide activity."}}

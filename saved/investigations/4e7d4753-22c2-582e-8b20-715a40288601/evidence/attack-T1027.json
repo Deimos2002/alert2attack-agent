@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1027","kind":"attack_technique","first_seen_tool_seq":4,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1027","name":"Obfuscated Files or Information","tactics":["defense-evasion"],"description":"Encoding, encrypting or otherwise obscuring payloads and commands to evade analysis and detection."}}

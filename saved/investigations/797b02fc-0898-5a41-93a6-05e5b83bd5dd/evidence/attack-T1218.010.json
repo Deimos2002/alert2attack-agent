@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1218.010","kind":"attack_technique","first_seen_tool_seq":5,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1218.010","name":"System Binary Proxy Execution: Regsvr32","tactics":["defense-evasion"],"description":"Using regsvr32.exe to load and run code, including remote scriptlets, via a trusted signed binary."}}

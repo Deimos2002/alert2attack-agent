@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1218.004","kind":"attack_technique","first_seen_tool_seq":3,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1218.004","name":"System Binary Proxy Execution: InstallUtil","tactics":["defense-evasion"],"description":"Using InstallUtil.exe to execute .NET assemblies and bypass application controls."}}

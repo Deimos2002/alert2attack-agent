@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1220","kind":"attack_technique","first_seen_tool_seq":3,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1220","name":"XSL Script Processing","tactics":["defense-evasion"],"description":"Using XSL stylesheets to execute scripts embedded in or referenced by XML."}}

@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1197","kind":"attack_technique","first_seen_tool_seq":3,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1197","name":"BITS Jobs","tactics":["defense-evasion","persistence"],"description":"Abuse of Background Intelligent Transfer Service jobs to download or execute payloads."}}

@@ -1,51 +1,46 @@
-// Runs before the app on the examples page: its own requests are answered from saved files, and the live app is woken up.
-// window.SAVED = { base, live, api: paths to answer (RegExp), french: saved in two languages, post(path, body): file or null, empty: RegExp }
+// Runs before the app on the examples page: its own requests are answered from saved files. No server is behind it.
+// window.SAVED = { base, home: where to get the app, api: paths to answer (RegExp), search(path, body, hit) }
 (() => {
   const C = window.SAVED, real = window.fetch.bind(window);
-  const fr = () => document.documentElement.lang.startsWith("fr");
-  const needsLive = () => fr()
-    ? "Cette page ne montre que des exemples enregistrés. Ouvrez l'application en direct, en haut de la page, pour faire cela."
-    : "This page only shows saved examples. Open the live app, at the top of the page, to do this.";
-  const answer = (body, status) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const answer = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   const name = (text) => text.replace(/[^\w./-]/g, "_");
 
-  // Saved once, but a deadline passes while the files stay the same.
-  const today = new Date().toISOString().slice(0, 10);
-  const dated = (x) => { if (x && "deadline_status" in x && x.deadline) x.deadline_status = x.deadline.slice(0, 10) >= today ? "open" : "closed"; };
+  // What a visitor decides stays in their own browser, newest first. Without storage it lasts until the page closes.
+  let decided = [];
+  try { decided = JSON.parse(localStorage.getItem(C.base)) ?? []; } catch { /* storage is off */ }
+  const decide = (row) => {
+    decided = [row, ...decided];
+    try { localStorage.setItem(C.base, JSON.stringify(decided)); } catch { /* storage is off */ }
+    return row;
+  };
 
   window.fetch = async (input, init = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url ?? input, document.baseURI);
     const path = decodeURIComponent(url.pathname.startsWith(C.base) ? url.pathname.slice(C.base.length) : url.pathname.slice(1));
     if (url.origin !== location.origin || !C.api.test(path)) return real(input, init);
-    if ((init.method ?? "GET") === "GET" && C.empty?.test(path)) return answer([], 200);
-    const q = C.search && url.searchParams.get("q")?.toLowerCase();
-    if (C.search) url.searchParams.delete("q");
-    const file = (init.method ?? "GET") === "GET" ? path + (url.search ? `~${url.search.slice(1)}` : "") : C.post?.(path, JSON.parse(init.body ?? "{}"));
-    const found = file && await real(`${C.base}saved/${name(file)}${C.french && fr() ? ".fr" : ""}.json`);
-    if (!found || !found.ok) return answer({ detail: needsLive() }, 503);
-    let body = await found.json();
-    if (q) body = C.search(path, body, (texts) => texts.some((t) => t?.toLowerCase().includes(q)));
-    dated(body);
-    body.tenders?.forEach(dated);
-    return answer(body, 200);
-  };
+    const reading = (init.method ?? "GET") === "GET";
+    const [, job, kind] = path.match(/^investigations\/([^/]+)\/(feedback|review)$/) ?? [];
+    if (kind && !reading) {
+      const scenario = location.pathname.split("/cases/")[1]?.replace(/\/$/, "");
+      const row = { ...JSON.parse(init.body), kind, job_id: job, scenario_id: scenario, reviewer: "you", created_at: new Date().toISOString() };
+      return answer(decide({ id: String(decided.length + 1), ...row }), 201);
+    }
+    if (kind) return answer(decided.filter((d) => d.kind === "feedback" && d.job_id === job));
+    if (path === "reviews") return answer(decided.filter((d) => d.kind === "review" && d.scenario_id === url.searchParams.get("scenario_id")));
 
-  // No answer can be read from another address, but it only comes once the app is awake.
-  let ready = false;
-  const awake = real(C.live, { mode: "no-cors", cache: "no-store" }).then(() => { ready = true; }, () => {});
+    const q = url.searchParams.get("q")?.toLowerCase();
+    url.searchParams.delete("q");
+    const found = reading && await real(`${C.base}saved/${name(path + (url.search ? `~${url.search.slice(1)}` : ""))}.json`);
+    if (!found || !found.ok) return answer({ detail: "This page only shows saved examples. To do this, run the app on your computer." }, 503);
+    const body = await found.json();
+    return answer(q ? C.search(path, body, (texts) => texts.some((t) => t?.toLowerCase().includes(q))) : body);
+  };
 
   document.addEventListener("DOMContentLoaded", () => {
     const bar = document.createElement("aside");
     bar.id = "saved-bar";
-    const draw = () => {
-      bar.setAttribute("aria-label", fr() ? "Exemples enregistrés" : "Saved examples");
-      bar.innerHTML = fr()
-        ? `<p><b>Exemples enregistrés</b><span role="status">${ready ? "L'application en direct est prête." : "L'application en direct démarre, jusqu'à une minute."}</span></p><a href="${C.live}">Ouvrir en direct</a>`
-        : `<p><b>Saved examples</b><span role="status">${ready ? "The live app is ready." : "The live app is starting, up to a minute."}</span></p><a href="${C.live}">Open the live app</a>`;
-    };
-    draw();
+    bar.setAttribute("aria-label", "Saved examples");
+    bar.innerHTML = `<p><b>Saved examples</b><span>The model answered each alert once. What you click stays in this browser.</span></p><a href="${C.home}">Run it yourself</a>`;
     document.body.prepend(bar);
-    awake.then(draw);
-    new MutationObserver(draw).observe(document.documentElement, { attributeFilter: ["lang"] });
   });
 })();

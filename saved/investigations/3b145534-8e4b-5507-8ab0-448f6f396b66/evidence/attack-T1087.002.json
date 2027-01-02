@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1087.002","kind":"attack_technique","first_seen_tool_seq":3,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1087.002","name":"Account Discovery: Domain Account","tactics":["discovery"],"description":"Listing domain accounts, groups and their permissions to find targets."}}

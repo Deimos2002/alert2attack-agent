@@ -1,0 +1,1 @@
+{"evidence_id":"attack-T1218.005","kind":"attack_technique","first_seen_tool_seq":3,"event":null,"decoded":null,"rule":null,"technique":{"technique_id":"T1218.005","name":"System Binary Proxy Execution: Mshta","tactics":["defense-evasion"],"description":"Using mshta.exe to execute HTA files or inline script through a trusted signed binary."}}
