@@ -21,8 +21,8 @@ def event(n, kind, seconds=0.0, **fields):
 
 def assess(events, trigger, act, cited=(), hidden=None):
     answer = {
-        "events": [{"id": e.event_id} for e in (trigger, *cited)], "act": act, "confidence": "high",
-        "summary": "The tool ran.",
+        "events": [{"id": e.event_id} for e in (trigger, *cited)], "act": act, "context": "routine",
+        "confidence": "high", "summary": "The tool ran.",
     }
     return expand(answer, events, trigger, {}, {e.event_id for e in events if e != hidden})
 

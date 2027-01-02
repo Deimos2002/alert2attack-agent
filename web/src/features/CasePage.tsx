@@ -17,11 +17,14 @@ const EVENT_LIMIT = 500;
 const NO_EVENTS: TelemetryEvent[] = [];
 
 // Which model the Run button asks for. A build sets VITE_AGENT_MODEL; the default
-// needs no model at all.
-const AGENT_MODEL = (import.meta.env.VITE_AGENT_MODEL ?? "replay") as AgentModel;
+// needs no model at all. "none" is the saved examples page, which has no server to run anything.
+const AGENT_MODEL = (import.meta.env.VITE_AGENT_MODEL ?? "replay") as AgentModel | "none";
+const CAN_RUN = AGENT_MODEL !== "none";
 
 const MODEL_NOTE = `${
-  AGENT_MODEL === "replay"
+  !CAN_RUN
+    ? "Each answer on this page was given once and saved."
+    : AGENT_MODEL === "replay"
     ? "New runs here use a scripted stand-in for the model, so they work without a GPU."
     : "New runs use a live model, up to a daily limit. After that a scripted stand-in answers, and says so."
 }`;
@@ -278,7 +281,7 @@ export function CasePage() {
 
   const start = useMutation({
     mutationFn: (guided?: { guidance: string; follows_job_id: string }) =>
-      api.startInvestigation(scenarioId, AGENT_MODEL, guided),
+      api.startInvestigation(scenarioId, AGENT_MODEL as AgentModel, guided),
     onSuccess: (job) => {
       setLiveJobId(job.id);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -339,14 +342,16 @@ export function CasePage() {
             </>
           ) : null}
         </div>
-        <button
-          type="button"
-          disabled={running || start.isPending}
-          onClick={() => start.mutate(undefined)}
-          className={`btn ${caseFile ? "" : "btn-primary"}`}
-        >
-          {running ? "Investigating" : caseFile ? "Run again" : "Run investigation"}
-        </button>
+        {CAN_RUN ? (
+          <button
+            type="button"
+            disabled={running || start.isPending}
+            onClick={() => start.mutate(undefined)}
+            className={`btn ${caseFile ? "" : "btn-primary"}`}
+          >
+            {running ? "Investigating" : caseFile ? "Run again" : "Run investigation"}
+          </button>
+        ) : null}
       </header>
 
       {start.error ? (
@@ -417,30 +422,32 @@ export function CasePage() {
           {job?.result ? (
             <div className="grid gap-x-10 gap-y-12 xl:grid-cols-2">
               <ReviewForm jobId={job.id} scenarioId={scenarioId} />
-              <Section title="Know something the agent does not?">
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (guidance.trim()) start.mutate({ guidance: guidance.trim(), follows_job_id: job.id });
-                  }}
-                >
-                  <label htmlFor="guidance" className="text-sm leading-relaxed">
-                    Tell it and run again. It is treated as a hint, never as evidence.
-                  </label>
-                  <textarea
-                    id="guidance"
-                    value={guidance}
-                    onChange={(e) => setGuidance(e.target.value)}
-                    maxLength={1000}
-                    rows={3}
-                    placeholder="e.g. VBoxService is the hypervisor agent on this host; ignore its LSASS access"
-                    className="field mt-3 w-full py-2"
-                  />
-                  <button type="submit" className="btn mt-2" disabled={running || start.isPending || !guidance.trim()}>
-                    Run again with this
-                  </button>
-                </form>
-              </Section>
+              {CAN_RUN ? (
+                <Section title="Know something the agent does not?">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (guidance.trim()) start.mutate({ guidance: guidance.trim(), follows_job_id: job.id });
+                    }}
+                  >
+                    <label htmlFor="guidance" className="text-sm leading-relaxed">
+                      Tell it and run again. It is treated as a hint, never as evidence.
+                    </label>
+                    <textarea
+                      id="guidance"
+                      value={guidance}
+                      onChange={(e) => setGuidance(e.target.value)}
+                      maxLength={1000}
+                      rows={3}
+                      placeholder="e.g. VBoxService is the hypervisor agent on this host; ignore its LSASS access"
+                      className="field mt-3 w-full py-2"
+                    />
+                    <button type="submit" className="btn mt-2" disabled={running || start.isPending || !guidance.trim()}>
+                      Run again with this
+                    </button>
+                  </form>
+                </Section>
+              ) : null}
             </div>
           ) : null}
           {job?.result ? (

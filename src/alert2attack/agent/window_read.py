@@ -552,6 +552,9 @@ def expand(
     )
     persistence = trigger
     finding = corroborate(act, trigger, events)
+    reader = lsass_reader(trigger, events)
+    # "Normal work" closes the alert, so it takes a plain yes. A missing answer is not one.
+    unsure = answer.get("context") != "routine" or answer.get("confidence") not in ("medium", "high")
     if (
         trigger.kind is EventKind.REGISTRY_SET
         and remote_start is not None
@@ -578,11 +581,17 @@ def expand(
         }
     elif act == "normal_work" and _hands_on(trigger, events):
         act = "unexplained"  # a person or a script did this, so a person closes it, not the agent
-    elif (act == "copied_passwords" or (act == "normal_work" and _may_have_dumped(trigger, events))) and (
-        reader := lsass_reader(trigger, events)
+    elif reader and (
+        act == "copied_passwords"
+        or (act == "normal_work" and (_may_have_dumped(trigger, events) or (unsure and reader[0] == "normal_work")))
     ):
         act, summary = reader
+        if act == "normal_work":
+            answer = {**answer, "confidence": "medium"}  # the records decided, not the model
         timeline = {trigger.event_id: entry(trigger.event_id, summary)}
+    elif act == "normal_work" and unsure:
+        act = "unexplained"
+        summary = f"{summary} The agent was not sure this is ordinary activity."
     elif _unbacked(act, trigger, events):
         did = event_sentence(trigger)
         act, summary = (

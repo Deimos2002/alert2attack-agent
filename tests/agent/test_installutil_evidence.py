@@ -31,7 +31,7 @@ def launch() -> tuple[Event, Event]:
 
 
 def assess(t, load, *others, act="normal_work", ledger=None):
-    answer = {"events": [{"id": t.event_id}], "act": act, "confidence": "high"}
+    answer = {"events": [{"id": t.event_id}], "act": act, "context": "routine", "confidence": "high"}
     return expand(answer, [t, load, *others], t, {}, ledger)
 
 
@@ -69,7 +69,7 @@ def test_missing_parent_never_becomes_a_termination_target(launch, downloader_sc
     })
     window = downloader_scenario.window.model_copy(update={"start": t.ts, "end": load.ts})
     case = downloader_scenario.model_copy(update={"events": list(launch), "alert": alert, "window": window})
-    answer = {"events": [{"id": t.event_id}], "act": "normal_work", "confidence": "high"}
+    answer = {"events": [{"id": t.event_id}], "act": "normal_work", "context": "routine", "confidence": "high"}
     llm = ScriptedChat([ChatResponse(content=json.dumps(answer))])
     result = Investigator(llm=llm, read_window=True).run_scenario(case)
     assert result.verification.passed

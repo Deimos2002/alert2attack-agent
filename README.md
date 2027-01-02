@@ -13,10 +13,10 @@ touches a computer itself.
 *A saved case. PowerShell ran a hidden script, then opened `lsass.exe`, the Windows program that holds passwords.
 Each blue link opens the recorded event behind the line.*
 
-**[Open the saved examples](https://deimos2002.github.io/alert2attack-agent/)** in your browser: four finished
-cases, no account needed. To run an investigation yourself,
-[open the live demo](https://alert2attack-demo.ashyisland-fb3eded8.italynorth.azurecontainerapps.io/). It sleeps
-when nobody uses it, so the first page can take up to a minute.
+**[Open the saved examples](https://deimos2002.github.io/alert2attack-agent/)** in your browser: 34 finished cases,
+no account needed. A small model on a laptop answered each alert once, and 27 of its 34 verdicts are right. Nothing
+runs on that page, and what you click stays in your browser. To run an investigation yourself,
+[start the app on your computer](#run-it-locally).
 Every alert comes from a public lab recording, never from a real company.
 
 ## What it does
@@ -75,11 +75,12 @@ Every alert comes from a public lab recording, never from a real company.
 | Right verdict on known alerts, current version | 446 of 531 (84%). Always giving each rule's usual answer gets 377 (71%) |
 | Known attacks called malicious | 232 of 240. The other 8 went to a person; none was closed as harmless |
 | Known harmless alerts | 214 of 291 closed, 67 left to a person, 10 wrongly called malicious |
+| The same alerts with the rule on unsure answers, added later | Not measured on the 531. On [67 alerts](docs/evidence.md#when-the-model-is-unsure) it sent one more harmless alert to a person |
 | Time per alert, in the last live run | 12 s on average, over 100 alerts |
 
 The 531 known alerts were used to write the rules, so that score says little about new ones. In all four blind
 tests, the version with extra rules caught exactly as many attacks as the one without them. The current version has
-not had a blind test and is not in the live demo. The right answers come from how each recording was made; no
+not had a blind test. The right answers come from how each recording was made; no
 analyst has reviewed them. How it compares with other tools, including where they are better, is in
 [docs/evidence.md](docs/evidence.md).
 
@@ -89,7 +90,7 @@ You need Python 3.12+ with [uv](https://docs.astral.sh/uv/), and Node 22. No acc
 
 ```bash
 uv sync --frozen
-export ALERT2ATTACK_RECORDED_RUNS=datasets/demo/recorded_runs.json    # the four saved cases
+export ALERT2ATTACK_RECORDED_RUNS=datasets/demo/recorded_runs.json    # the 34 saved answers
 uv run alert2attack serve
 ```
 
@@ -101,7 +102,7 @@ npm --prefix web ci
 npm --prefix web run dev
 ```
 
-Open [localhost:5173](http://localhost:5173). Here the **Run** button uses the scripted stand-in: the tools, the
+Open [localhost:5173](http://localhost:5173). Here the **Run again** button uses the scripted stand-in: the tools, the
 checks and the screens are real, but the answer is written in advance, so it says nothing about quality.
 
 For a real answer on your own computer, install [Ollama](https://ollama.com) and run one alert:
@@ -121,14 +122,13 @@ Azure, Docker, the HTTP API and every setting are in [docs/RUN.md](docs/RUN.md).
 - It does not detect attacks. Detection rules raise the alerts, and an attack that raises none is never seen.
 - The check proves that a cited event exists, not that the sentence about it is right. The summary at the top has
   no links of its own.
-- It can close an alert on the model's word, even when the model says it is unsure. In an earlier test two models
-  each closed one real attack as "normal work". Those two patterns are fixed, others may remain, so have a person
-  look at "likely benign" too.
+- It closes an alert as harmless only when the model calls it routine work and is not in doubt, or when the records
+  prove it. A model can be sure and wrong: in an earlier test two models each closed one real attack. Those two
+  patterns are fixed, others may remain, so have a person look at "likely benign" too.
 - Attackers write some of the text in these logs. No test yet tries to mislead the model that way.
 - Nearly half of the test alerts are attacks. In real work most alerts are harmless, so a larger share of
   "malicious" verdicts would be wrong.
-- The live demo is shared: anyone can read what you type there. It makes up to 20 real runs a day, then uses the
-  scripted stand-in.
+- The saved examples show one answer per alert. Another run, or another model, can answer differently.
 
 ## More to read
 
@@ -243,15 +243,15 @@ sequenceDiagram
 - **Reading** ([`agent/window_read.py`](src/alert2attack/agent/window_read.py)). The model picks what was done from
   ten options, such as "copied passwords", "ran outside code" or "normal work". Each option leads to one verdict.
 - **Deciding** ([`agent/windows_activity.py`](src/alert2attack/agent/windows_activity.py)). Code can overrule the
-  model. "Normal work" is refused when a shell or a script started the program. A download counts only if the
-  records tie it to that program.
+  model. "Normal work" is refused when the model is unsure, or when a shell or a script started the program. A
+  download counts only if the records tie it to that program.
 - **Advising** ([`agent/next_steps.py`](src/alert2attack/agent/next_steps.py)). The steps follow from the verdict
   and the events, never from text the model wrote.
 
-This is the way of working that was measured, and the one in the live demo. Turn it on with
-`ALERT2ATTACK_READ_WINDOW=1`. Without it you get the older one, where the model chooses its own searches turn by turn
-and writes the whole case file. In [a test on 13 cases](docs/experiments/EXP-008-one-call-read.md), one read was as
-accurate (92%) with about a quarter of the input text.
+This is the way of working that was measured. Turn it on with `ALERT2ATTACK_READ_WINDOW=1`. Without it you get the
+older one, where the model chooses its own searches turn by turn and writes the whole case file. In
+[a test on 13 cases](docs/experiments/EXP-008-one-call-read.md), one read was as accurate (92%) with about a quarter
+of the input text.
 
 ### Keeping it safe
 
@@ -266,7 +266,8 @@ accurate (92%) with about a quarter of the input text.
 
 ### Deployment
 
-- One Docker image holds the API and the web page. The demo runs it on Azure Container Apps.
+- The saved examples are plain files on GitHub Pages: no server, no key and no cost.
+- One Docker image holds the API and the web page. It can run on Azure Container Apps.
 - On every pull request, CI runs the Python tests, type checks, linting, an image build and browser tests against
   that image.
 - Each commit on `main` publishes the image under its commit id, so going back means naming an earlier one. The

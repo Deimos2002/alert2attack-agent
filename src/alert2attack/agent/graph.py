@@ -44,7 +44,7 @@ from alert2attack.agent.technique_candidates import technique_candidates_from_le
 from alert2attack.agent.technique_grounding import GROUND_K, grounding_query, propose_techniques
 from alert2attack.agent.thin_window import apply_thin_window_ceiling
 from alert2attack.agent.trace import Trace, llm_call_record
-from alert2attack.agent.verdict_floor import apply_verdict_floor, floor_reason
+from alert2attack.agent.verdict_floor import UNSURE_REASON, apply_verdict_floor, floor_reason, reopen_unsure
 from alert2attack.agent.verdict_summary import VERDICT_LABEL, reconcile_summary
 from alert2attack.agent.window_read import (
     WINDOW_SYSTEM,
@@ -486,11 +486,11 @@ class InvestigationGraph:
         reasons: list[str] = []
         # The floor corrects a writer that saw a few events of the case. One that read them all keeps its verdict.
         read_all = self.whole_window
-        floored = self._lever(
-            "verdict_floor", filtered, filtered if read_all else apply_verdict_floor(filtered, self.ctx.knowledge)
-        )
+        raised = filtered if read_all else apply_verdict_floor(filtered, self.ctx.knowledge)
+        floored = self._lever("verdict_floor", filtered, reopen_unsure(raised))
         if floored.verdict is not filtered.verdict:
-            reasons.append(floor_reason(floored, self.ctx.knowledge))
+            unsure = floored.verdict is Verdict.SUSPICIOUS
+            reasons.append(UNSURE_REASON if unsure else floor_reason(floored, self.ctx.knowledge))
         capped = self._lever(
             "thin_window", floored, apply_thin_window_ceiling(
                 floored, events, trigger=self._trigger() if read_all else None
