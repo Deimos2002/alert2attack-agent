@@ -25,7 +25,7 @@ def task_events():
 
 def assess(events, index=2, omitted=None):
     t = events[index]
-    answer = {"events": [{"id": t.event_id}], "act": "normal_work", "confidence": "high"}
+    answer = {"events": [{"id": t.event_id}], "act": "normal_work", "context": "routine", "confidence": "high"}
     return expand(answer, events, t, {}, {e.event_id for e in events if e != omitted})
 
 

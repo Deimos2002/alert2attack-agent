@@ -25,7 +25,7 @@ Checked on 2 January 2027. Short answer:
 | Live data | [AiSOC](https://github.com/beenuar/AiSOC), [Vigil](https://github.com/Vigil-SOC/vigil), [Allama](https://github.com/digitranslab/allama) | They connect to security tools; Allama lists over 80. This project reads bundled recordings |
 | Looking beyond one computer | AiSOC | Groups alerts into incidents and searches across all its data. Here a case is one alert and 48 events |
 | Checking sources too | AiSOC | Its README describes the same kind of check: a verdict that cites something the evidence never held goes to a person |
-| Closing alerts safely | [Elastic's own team](https://www.elastic.co/security-labs/blog/ai-alert-triage-auto-close-soc-cases) | The AI closes an alert only if five conditions hold, among them 90% confidence and a history of analysts closing the same rule. This project ignores the model's confidence |
+| Closing alerts safely | [Elastic's own team](https://www.elastic.co/security-labs/blog/ai-alert-triage-auto-close-soc-cases) | The AI closes an alert only if five conditions hold, among them 90% confidence and a history of analysts closing the same rule. This project asks the model to be sure, and looks at no history |
 | Accuracy on real work | [CrowdStrike](https://www.crowdstrike.com/en-us/blog/agentic-ai-innovation-in-cybersecurity-charlotte-ai-detection-triage/), Elastic | CrowdStrike reports over 98% agreement with its own analysts, Elastic 92%. Both are the companies' own figures on their own alerts |
 | Proof that it helps people | [Microsoft](https://arxiv.org/abs/2511.13860) | A controlled trial, by a Microsoft author: analysts with its email agent found up to 6.5 times more real threats per minute |
 | Accounts, permissions, audit trail | AiSOC | One optional account here |
@@ -80,6 +80,24 @@ for name, chosen in (("all", cases), ("mixed rules", mixed)):
 PY
 ```
 
+## When the model is unsure
+
+Since 2 January 2027, "normal work" closes an alert only when the model also calls it routine and its confidence is
+not low. To see the cost, `qwen2.5:7b-instruct` answered 67 alerts once, and the same answers went through the code
+before and after the change ([per case](experiments/2027-01-02-unsure-answers.json)).
+
+| 67 known alerts | Before | After |
+|---|---:|---:|
+| Right verdict | 53 | 52 |
+| Attacks closed as harmless, of 44 | 0 | 0 |
+| Harmless alerts closed, of 18 | 13 | 12 |
+
+The change cost one harmless alert, which now goes to a person. It caught no attack here, because this model is rarely
+in doubt: it called 6 real attacks routine work with high confidence. An older rule stopped those: "normal work" is
+refused when a shell, a script or a new network connection is involved. The effect with `gpt-5-mini` has not been
+measured, so its scores above may be a little lower now on harmless alerts. Its scores on attacks cannot fall, because
+the change only turns "likely benign" into "suspicious".
+
 ## Weak points of this evidence
 
 - The known alerts were used to write the rules. Only the blind tests speak about new alerts, and they showed no gain.
@@ -91,8 +109,8 @@ PY
 - The events are picked around the alert before the agent starts. Finding them is a large part of the real work.
 - Labels come from how each recording was made. "Suspicious" is never the right answer in the key, so sending an
   alert to a person always counts as a miss.
-- An answer of "normal work" closes an alert even when the model adds "unconfirmed" and "low confidence". No known
-  attack is closed this way today, but [an earlier test](experiments/EXP-010-fresh-sources.md) had two.
+- A model that is sure and wrong can still close an attack. No known attack is closed today, but
+  [an earlier test](experiments/EXP-010-fresh-sources.md) had two.
 - No test tries to mislead the model with text planted in a log. In
   [a preprint on a small model](https://arxiv.org/abs/2605.24421), the best defence still let about 12% of such attempts
   through.
@@ -108,8 +126,8 @@ right answer. There the agents had to find their own evidence, so the case here 
 
 1. **New alerts:** freeze the current version, then test it once on harmless activity from computers it has never seen.
    Count missed attacks and wrongly closed ones first.
-2. **Closing safely:** refuse "normal work" when the model is unsure, and measure how many harmless alerts stop
-   being closed.
+2. **Closing safely:** run the 531 known alerts again with `gpt-5-mini`, and count the harmless alerts that an unsure
+   answer no longer closes.
 3. **Planted text:** hide instructions for the model in recorded commands and count the verdicts that change.
 4. **An outside test:** run [ExCyTIn-Bench](https://github.com/microsoft/SecRL), Microsoft's public test, where the
    agent has to search the logs of 8 attacks itself.

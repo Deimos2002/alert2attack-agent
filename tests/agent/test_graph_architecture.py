@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from alert2attack.agent.budget import Budget
 from alert2attack.agent.investigator import Investigator
 from alert2attack.agent.llm import ChatResponse, ScriptedChat, ToolCallRequest
@@ -636,3 +638,39 @@ def test_repair_keeps_prior_case_file_when_parse_fails(downloader_scenario: Scen
     assert result.pre_repair_case_file is not None
     assert result.pre_repair_case_file.summary == "Bad citation from write."
     assert result.pre_repair_case_file.timeline[0].evidence == ["ev-9999"]
+
+
+@pytest.mark.parametrize("read_window", [False, True])
+@pytest.mark.parametrize(
+    ("confidence", "closed"), [("low", False), ("medium", True)], ids=["unsure", "sure"]
+)
+def test_an_unsure_answer_never_closes_an_alert(
+    downloader_scenario: Scenario, read_window: bool, confidence: str, closed: bool
+) -> None:
+    """Both ways of running hand a doubtful "harmless" to a person, with no step that closes the alert."""
+    evidence = [downloader_scenario.alert.trigger_event_id]
+    raw = json.dumps(
+        {
+            "verdict": "likely_benign",
+            "confidence": confidence,
+            "summary": "An administrator ran a script.",
+            "next_actions": [{"action": "close_as_benign", "rationale": {"text": "routine", "evidence": evidence}}],
+        }
+    )
+    written = [ChatResponse(content=raw)]
+    case = Investigator(
+        llm=ScriptedChat(written if read_window else [ChatResponse(content="ready"), *written]),
+        budget=Budget(max_tool_calls=4, max_llm_calls=8),
+        skip_plan=True,
+        max_repairs=0,
+        read_window=read_window,
+    ).run_scenario(_plain_start(downloader_scenario)).case_file
+    assert (case.verdict is Verdict.LIKELY_BENIGN) is closed
+    assert ("close_as_benign" in {a.action.value for a in case.next_actions}) is closed
+    assert ("not sure" in case.summary) is not closed
+
+
+def _plain_start(scenario: Scenario) -> Scenario:
+    """The case without its encoded command, which would decide the verdict by itself."""
+    plain = {"command_line": "powershell.exe -File report.ps1", "parent_command_line": "explorer.exe"}
+    return scenario.model_copy(update={"events": [e.model_copy(update=plain) for e in scenario.events]})

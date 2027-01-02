@@ -7,7 +7,7 @@ techniques, never reads gold, never downgrades malicious.
 
 from __future__ import annotations
 
-from alert2attack.domain.casefile import CaseFile, Verdict
+from alert2attack.domain.casefile import CaseFile, NextAction, Verdict
 from alert2attack.knowledge.base import KnowledgeBase
 
 HIGH_SEV_TACTICS = frozenset(
@@ -56,6 +56,20 @@ def apply_verdict_floor(case_file: CaseFile, knowledge: KnowledgeBase) -> CaseFi
     if FLOOR_NOTE not in questions:
         questions.append(FLOOR_NOTE)
     return case_file.model_copy(update={"verdict": Verdict.MALICIOUS, "open_questions": questions})
+
+
+UNSURE_REASON = "the agent was not sure this is harmless, so a person decides"
+
+
+def reopen_unsure(case_file: CaseFile) -> CaseFile:
+    """A harmless verdict closes the alert, so one given with low confidence goes to a person instead."""
+    if case_file.verdict is not Verdict.LIKELY_BENIGN or case_file.confidence != "low":
+        return case_file
+    actions = [
+        a.model_copy(update={"action": NextAction.ESCALATE}) if a.action is NextAction.CLOSE_AS_BENIGN else a
+        for a in case_file.next_actions
+    ]
+    return case_file.model_copy(update={"verdict": Verdict.SUSPICIOUS, "next_actions": actions})
 
 
 def floor_reason(case_file: CaseFile, knowledge: KnowledgeBase) -> str:

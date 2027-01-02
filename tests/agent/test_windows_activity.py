@@ -17,7 +17,8 @@ def start(n: int, image: str, parent: Event | None = None, command: str = "") ->
 
 def assess(t: Event, *others: Event, act: str = "normal_work", omit: Event | None = None) -> dict:
     events = [t, *others]
-    answer = {"events": [{"id": t.event_id}], "act": act, "summary": "Original assessment.", "confidence": "high"}
+    sure = {"context": "routine", "confidence": "high"}
+    answer = {"events": [{"id": t.event_id}], "act": act, "summary": "Original assessment."} | sure
     return expand(answer, events, t, {}, {e.event_id for e in events if e != omit})
 
 
@@ -83,7 +84,8 @@ def test_corrected_timeline_retains_related_observations_only() -> None:
         "kind": EventKind.NETWORK_CONNECT, "pid": t.pid, "dest_ip": "192.0.2.1",
     })
     other = connection.model_copy(update={"event_id": "ev-0005", "pid": 88})
-    answer = {"act": "normal_work", "events": [{"id": e.event_id} for e in (connection, other)]}
+    sure = {"context": "routine", "confidence": "high"}
+    answer = {"act": "normal_work", "events": [{"id": e.event_id} for e in (connection, other)]} | sure
     events = [remote, shell, t, connection, other]
     result = expand(answer, events, t, {})
     assert [i["evidence"][0] for i in result["timeline"]] == [e.event_id for e in events[:-1]]

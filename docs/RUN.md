@@ -151,7 +151,7 @@ badge). `deepseek-v4-flash` (`free` badge) and `qwen3.8-27b` (`allowance` badge)
 `insufficient_credits`. Probe the slug before a live arm; do not assume the catalog badge
 means the call is free at $0.
 
-## Azure OpenAI, as the live demo uses it
+## Azure OpenAI
 
 ```bash
 export OPENAI_API_KEY="your-azure-resource-key"
@@ -173,7 +173,7 @@ provider.
 | `ALERT2ATTACK_RECORDED_RUNS` | File of finished cases to show, such as `datasets/demo/recorded_runs.json` |
 | `ALERT2ATTACK_JOBS_DB` | SQLite file for runs and reviews. Without it they are lost on restart |
 | `ALERT2ATTACK_DAILY_LIVE_RUNS` | Live runs allowed per day. Without `ALERT2ATTACK_JOBS_DB` the count restarts with the app |
-| `VITE_AGENT_MODEL` | Model behind the web page's Run button, set when the page is built: `replay` (default), `ollama` or `teacher` |
+| `VITE_AGENT_MODEL` | Model behind the web page's Run button, set when the page is built: `replay` (default), `ollama` or `teacher`. `none` removes the button, for the saved examples |
 | `CONSOLE_USER`, `CONSOLE_PASSWORD_HASH` | Optional sign-in with one account, see [web/README.md](../web/README.md#authentication) |
 | `ADMIN_TOKEN` | When set, exports of reviews and the metrics need it in the `X-Admin-Token` header |
 
@@ -190,11 +190,22 @@ npm --prefix web run build
 
 ## Release
 
-CI publishes an image for each commit on `main`. To put one in the demo by hand, set `RELEASE_SHA` to its commit:
+CI publishes an image for each commit on `main`. To run one on Azure Container Apps, set `RELEASE_SHA` to its commit:
 
 ```bash
 az containerapp update -n alert2attack-demo -g rg-copilot \
   --image "ghcr.io/deimos2002/alert2attack-agent:${RELEASE_SHA}" --output none
+```
+
+## Saved examples page
+
+[The page](https://deimos2002.github.io/alert2attack-agent/) is the web app with its answers saved as files, on the
+`gh-pages` branch. Its builder reads `datasets/demo/recorded_runs.json` and calls no model. In Bash:
+
+```bash
+git worktree add ../pages gh-pages
+cd web && MSYS_NO_PATHCONV=1 VITE_API_BASE= VITE_AGENT_MODEL=none npx vite build --base /alert2attack-agent/ && cd ..
+uv run --with httpx python ../pages/_build/build.py web/dist ../pages
 ```
 
 ## Score the agent on the 100 alerts again

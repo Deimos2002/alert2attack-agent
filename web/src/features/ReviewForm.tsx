@@ -103,8 +103,9 @@ export function ReviewForm({ jobId, scenarioId }: { jobId: string; scenarioId: s
         ) : null}
 
         <p className="mt-4 text-[13px] leading-relaxed text-dim">
-          Reviews are kept alongside the run and never change the case file. A disagreement that names a
-          verdict becomes a candidate test case for a person to curate.
+          {import.meta.env.VITE_AGENT_MODEL === "none"
+            ? "Your review stays in this browser and never changes the case file."
+            : "Reviews are kept alongside the run and never change the case file. A disagreement that names a verdict becomes a candidate test case for a person to curate."}
         </p>
       </div>
 

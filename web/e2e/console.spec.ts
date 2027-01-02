@@ -4,7 +4,7 @@ const CASE = "/cases/otrf_cmd_mshta_vbscript_execute_psh";
 
 test("open a recorded case, check a citation, approve an action and dispute a claim", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /mshta/i }).first().click();
+  await page.locator(`a[href="${CASE}"]`).click();
   await expect(page.getByText("Verdict: Malicious")).toBeVisible();
 
   await page.getByRole("button", { name: "attack-T1218.005" }).first().click();
@@ -51,9 +51,10 @@ test("a fresh run streams its steps and ends in a case file", async ({ page }) =
       : route.continue(),
   );
   await page.goto("/cases/otrf_empire_launcher_vbs");
-  await page.getByRole("button", { name: "Run investigation" }).click();
+  await page.getByRole("button", { name: "Run again", exact: true }).click(); // every alert ships with a saved answer
   await expect(page.getByRole("heading", { name: /Live run/ })).toBeVisible();
-  await expect(page.getByText(/^Verdict: /)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/^Verdict: /)).toBeVisible();
+  await expect(page.getByText(/^Answered by replay/)).toBeVisible({ timeout: 20_000 });
 });
 
 test("the queue search narrows the list", async ({ page }) => {

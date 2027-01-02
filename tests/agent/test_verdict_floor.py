@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from alert2attack.agent.verdict_floor import apply_verdict_floor, cited_high_severity_tactics
+from alert2attack.agent.verdict_floor import apply_verdict_floor, cited_high_severity_tactics, reopen_unsure
 from alert2attack.domain.casefile import CaseFile, Claim, Scope, TechniqueClaim, Verdict
 from alert2attack.knowledge.base import KnowledgeBase
 
@@ -88,3 +88,14 @@ def test_unknown_technique_id_does_not_floor() -> None:
     cf = _cf(techniques=[TechniqueClaim(technique_id="T9999", evidence=["attack-T9999"])])
     assert apply_verdict_floor(cf, kb).verdict is Verdict.NOT_ENOUGH_EVIDENCE
     assert cited_high_severity_tactics(cf, kb) == frozenset()
+
+
+def test_only_an_unsure_closure_is_reopened() -> None:
+    unsure = _cf(verdict=Verdict.LIKELY_BENIGN)
+    assert reopen_unsure(unsure).verdict is Verdict.SUSPICIOUS
+    for confidence in ("medium", "high"):
+        sure = unsure.model_copy(update={"confidence": confidence})
+        assert reopen_unsure(sure) is sure
+    for verdict in (Verdict.MALICIOUS, Verdict.SUSPICIOUS, Verdict.NOT_ENOUGH_EVIDENCE):
+        other = _cf(verdict=verdict)
+        assert reopen_unsure(other) is other
