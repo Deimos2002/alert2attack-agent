@@ -1,253 +1,290 @@
 # Alert2Attack
 
-[![CI](https://github.com/Deimos2002/alert2attack-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Deimos2002/alert2attack-agent/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.12%2B-blue)
-![Azure Container Apps](https://img.shields.io/badge/deployed%20on-Azure%20Container%20Apps-0078D4)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-
-Alert2Attack helps security analysts investigate Windows endpoint alerts. Open a case to see
-what ran, why the agent flagged it and what to check next. Select a citation to inspect the recorded event.
-
-[See the saved examples](https://deimos2002.github.io/alert2attack-agent/) ·
-[Open the live demo](https://alert2attack-demo.ashyisland-fb3eded8.italynorth.azurecontainerapps.io/) ·
-[Follow an investigation](#investigation-walkthrough) ·
-[Run locally](#getting-started) ·
-[Explore the API](#api)
-
-![Dark mode alert queue showing Windows alerts and their triggering commands.](docs/img/queue-dark.png)
-
-[View the queue in light mode](docs/img/queue-light.png)
-
-The saved examples open at once. The live demo sleeps when nobody uses it, so its first page can take up to a minute.
-
-## Features
-
-- **Alert queue.** Search 34 recorded scenarios by program or command. Four have completed investigations to explore.
-- **Evidence.** Select a process link or timeline event to see the underlying Windows record.
-- **Analyst review.** Dispute a claim, approve or reject a recommendation, or add context and rerun the case.
-  Approval records a decision. The app cannot isolate a host or stop a process.
-- **Live investigations.** The demo uses Azure OpenAI `gpt-5-mini` for up to 20 live runs per day,
-  then falls back to a scripted replay. The four saved examples come from a local 7B model.
+A first look at Windows security alerts. Open an alert and see on one page what happened on the computer, whether
+it looks like an attack, and what to do next. An AI model reads the recorded events; code checks every event it
+points to, sets the verdict and writes the next steps. A person approves or rejects each step, and the app never
+touches a computer itself.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/case-dark.png">
-  <img src="docs/img/case-light.png" alt="Case view with a malicious verdict, proposed actions and evidence for the mshta alert.">
+  <img src="docs/img/case-light.png" alt="A case page: the verdict Malicious, a short explanation, steps with Approve and Reject buttons, and the recorded event behind the first step">
 </picture>
 
-## Investigation walkthrough
+*A saved case. PowerShell ran a hidden script, then opened `lsass.exe`, the Windows program that holds passwords.
+Each blue link opens the recorded event behind the line.*
 
-1. Open the [recorded mshta case](https://deimos2002.github.io/alert2attack-agent/cases/otrf_cmd_mshta_vbscript_execute_psh).
-2. In the process graph, select the link from `cmd.exe` to `mshta.exe`. The evidence panel shows the process access.
-3. Move one event forward in the timeline. Event `ev-0008` shows `cmd.exe` starting `mshta.exe`.
-   Compare the command line with the agent's explanation.
-4. Open the `T1218.005` citation for the ATT&CK description. Decide whether the recorded activity supports the recommendation.
+**[Open the saved examples](https://deimos2002.github.io/alert2attack-agent/)** in your browser: four finished
+cases, no account needed. To run an investigation yourself,
+[open the live demo](https://alert2attack-demo.ashyisland-fb3eded8.italynorth.azurecontainerapps.io/). It sleeps
+when nobody uses it, so the first page can take up to a minute.
+Every alert comes from a public lab recording, never from a real company.
 
-## Architecture
+## What it does
 
-```mermaid
-flowchart LR
-  UI[React console] --> API[FastAPI]
-  API --> Graph[LangGraph investigation]
-  Graph --> Tools[Event store and Sigma rules]
-  Tools --> Model[Azure OpenAI or Ollama]
-  Model --> Check[Evidence and verdict checks]
-  Check --> Case[Case file]
-  Case --> UI
-```
+### See what happened
 
-### How the app checks an answer
+- Each case opens with a verdict and a few plain sentences.
+- A drawing shows which program started which, and what it opened, loaded or connected to. A timeline places every
+  recorded event.
+- Hidden PowerShell commands are decoded, so you can read what the script did.
+- Attack methods carry their number from [MITRE ATT&CK](https://attack.mitre.org), the public catalogue of how
+  attackers work.
 
-In the demo, the model reads the event window and cites the events behind its interpretation.
-An attempted attack needs the trigger and a second distinct event. Code checks citations, applies
-verdict rules and derives the next steps. An analyst can inspect the evidence behind each decision.
-Valid citations alone cannot establish that an interpretation is correct.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/record-dark.png">
+  <img src="docs/img/record-light.png" width="620" alt="The drawing and timeline of the same case: powershell.exe opened lsass.exe, started whoami.exe and connected to one address">
+</picture>
 
-## Design choices
+### Check it yourself
 
-| Choice | Reason |
+- Every line of the story, every technique and every step links to a recorded event, with its time, user, program
+  and full command.
+- There are four verdicts: malicious, suspicious, likely benign, and not enough evidence. The app can say it does
+  not know.
+- When an answer from you could change the verdict, the case asks, for example "Did an administrator run this on
+  purpose?"
+
+### Know what to do next
+
+- The steps come in order: cut the computer off from the network, save its memory, end a program, reset passwords,
+  open an incident.
+- Approve or reject each one. That records your decision and runs nothing.
+- It never tells you to end a core Windows program. If the start of a program was not recorded, it asks you to
+  confirm the process number first.
+
+### Correct it
+
+- Dispute a single line, or say whether you agree with the verdict.
+- Tell it something it cannot know, such as "this is our backup tool", and run the case again. Your note is a hint,
+  never evidence.
+- A disagreement can be exported as a new test case, for a person to review.
+
+### Run it your way
+
+- 34 recorded alerts are included, with a search by program, command or computer.
+- The answer can come from `gpt-5-mini` on Azure, a model on your own computer, or a scripted stand-in that costs
+  nothing.
+- Use the web page, the command line or the HTTP API. The web page shows each step while it runs.
+- Search attack methods in your own words.
+
+## Does it work?
+
+| What was measured | Result |
 |---|---|
-| Separate evidence from labels | The investigator receives a public scenario. Only the evaluator needs the answer key. |
-| Read a small window in one call | The model sees related events together. Larger windows fall back to the tool loop. |
-| Give the model Windows reference facts | [RunOnce](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys) can finish setup. [Sysmon event 10](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon) records access permissions without proving a memory dump. |
-| Keep uncertainty visible | The agent can return suspicious or insufficient evidence when it cannot justify a firm verdict. |
+| New attacks called malicious, in four blind tests of earlier versions | 150 of 174 (86%) |
+| Right verdict on known alerts, current version | 446 of 531 (84%). Always giving each rule's usual answer gets 377 (71%) |
+| Known attacks called malicious | 232 of 240. The other 8 went to a person; none was closed as harmless |
+| Known harmless alerts | 214 of 291 closed, 67 left to a person, 10 wrongly called malicious |
+| Time per alert, in the last live run | 12 s on average, over 100 alerts |
 
-## Results
+The 531 known alerts were used to write the rules, so that score says little about new ones. In all four blind
+tests, the version with extra rules caught exactly as many attacks as the one without them. The current version has
+not had a blind test and is not in the live demo. The right answers come from how each recording was made; no
+analyst has reviewed them. How it compares with other tools, including where they are better, is in
+[docs/evidence.md](docs/evidence.md).
 
-### Azure development scorecard, 31 December 2026
+## Run it locally
 
-Both versions used Azure `gpt-5-mini` on the same 61 attack and 39 benign alerts.
-The updated agent matched **87 of 100** labels. These cases guided development, so the score
-does not estimate accuracy on unseen alerts.
-
-| Measure | Previous | Updated |
-|---|---:|---:|
-| Exact verdicts | 69/100 | 87/100 |
-| Attacks classified as malicious | 55/61 | 59/61 |
-| Attacks classified as benign | 0 | 0 |
-| Benign alerts cleared | 14/39 | 28/39 |
-| Benign alerts classified as malicious | 12 | 2 |
-| Cases with a prohibited recommendation | 12 | 2 |
-| Mean time per case | 4.08 s | 12.39 s |
-
-The other 11 misses were seven suspicious verdicts and four insufficient-evidence verdicts.
-The updated run used medium reasoning effort. Replaying earlier answers with revised rules gave
-90/100; the table uses fresh responses for every case.
-
-[Per-case scorecard](docs/experiments/azure-triage-100.json) · [Evaluation method](#evaluation)
-
-### Evidence checks, 1 January 2027
-
-Rules now compare the model's answer with the recorded processes. Both columns replay the same `gpt-5-mini` answers
-on 531 alerts. The rules were written from these cases, so the score does not estimate accuracy on unseen alerts.
-
-| Measure | Before | After |
-|---|---:|---:|
-| Exact verdicts | 426/531 | 446/531 |
-| Attacks classified as malicious | 213/240 | 232/240 |
-| Attacks classified as benign | 0 | 0 |
-| Benign alerts classified as malicious | 43/291 | 10/291 |
-| Benign alerts with a disruptive recommendation | 43 | 0 |
-
-Earlier revisions detected no more attacks than the previous version on new recordings, most recently 31 of 35 each.
-This revision has not had a blind test and is not in the live demo.
-[EXP-020](docs/experiments/EXP-020-windows-evidence.md) has the method and limits.
-
-### Earlier test sets
-
-[EXP-008](docs/experiments/EXP-008-one-call-read.md) compares one read with a tool loop.
-[EXP-009](docs/experiments/EXP-009-short-answer.md) measures shorter model outputs.
-[EXP-010](docs/experiments/EXP-010-fresh-sources.md) introduces the first 68 cases in this scorecard.
-The [previous technical overview](https://github.com/Deimos2002/alert2attack-agent/blob/737751f99cb9d241e141b66194af3c39c5420c6d/README.md)
-preserves the earlier design rationale and benchmark tables.
-
-## Tech stack
-
-Python 3.12, LangGraph, FastAPI, SQLite, React, TypeScript, Vite, Docker and Azure Container Apps.
-
-## Getting started
-
-Install [uv](https://docs.astral.sh/uv/) and Node.js 22. Start the API:
+You need Python 3.12+ with [uv](https://docs.astral.sh/uv/), and Node 22. No account, no key, no paid call:
 
 ```bash
 uv sync --frozen
-uv run alert2attack serve --host 127.0.0.1 --port 8000
+export ALERT2ATTACK_RECORDED_RUNS=datasets/demo/recorded_runs.json    # the four saved cases
+uv run alert2attack serve
 ```
 
-In a second terminal:
+On Windows PowerShell, the second line is `$env:ALERT2ATTACK_RECORDED_RUNS = "datasets/demo/recorded_runs.json"`.
+Then, in a second terminal:
 
 ```bash
 npm --prefix web ci
 npm --prefix web run dev
 ```
 
-Open [localhost:5173](http://localhost:5173). The default development console uses scripted replay
-and needs no key. See the [CLI guide](docs/RUN.md) for other ways to run an investigation.
+Open [localhost:5173](http://localhost:5173). Here the **Run** button uses the scripted stand-in: the tools, the
+checks and the screens are real, but the answer is written in advance, so it says nothing about quality.
 
-## API
+For a real answer on your own computer, install [Ollama](https://ollama.com) and run one alert:
 
 ```bash
-curl http://127.0.0.1:8000/scenarios
-curl -H 'Content-Type: application/json' -d '{"scenario_id":"otrf_empire_launcher_vbs","model":"replay"}' \
-  http://127.0.0.1:8000/investigations
+ollama pull qwen2.5:7b-instruct
+export ALERT2ATTACK_READ_WINDOW=1    # the way of working that was measured; off by default
+uv run alert2attack investigate otrf_empire_launcher_vbs --model ollama
 ```
 
-### Reading a response
+Azure, Docker, the HTTP API and every setting are in [docs/RUN.md](docs/RUN.md).
 
-Use the returned `id` with `GET /investigations/{id}`. Once the job succeeds, read
-`result.case_file.verdict`, `summary` and `next_actions`. Resolve a citation with
-`GET /investigations/{id}/evidence/{evidence_id}`. [Local API schema](http://127.0.0.1:8000/openapi.json).
+## Limits
 
-## Configuration
+- It reads recordings. It does not connect to a live security tool, and it sees one computer and at most 48 events
+  around one alert.
+- It does not detect attacks. Detection rules raise the alerts, and an attack that raises none is never seen.
+- The check proves that a cited event exists, not that the sentence about it is right. The summary at the top has
+  no links of its own.
+- It can close an alert on the model's word, even when the model says it is unsure. In an earlier test two models
+  each closed one real attack as "normal work". Those two patterns are fixed, others may remain, so have a person
+  look at "likely benign" too.
+- Attackers write some of the text in these logs. No test yet tries to mislead the model that way.
+- Nearly half of the test alerts are attacks. In real work most alerts are harmless, so a larger share of
+  "malicious" verdicts would be wrong.
+- The live demo is shared: anyone can read what you type there. It makes up to 20 real runs a day, then uses the
+  scripted stand-in.
 
-| Variable | Purpose |
+## More to read
+
+| Page | What is in it |
 |---|---|
-| `ALERT2ATTACK_READ_WINDOW`, `ALERT2ATTACK_GROUND_TECHNIQUES` | Set both to `1` for the evaluated workflow. Both default to off. |
-| `ALERT2ATTACK_TEACHER_BASE_URL`, `ALERT2ATTACK_TEACHER_MODEL` | Azure endpoint ending in `/openai/v1` and model deployment name. |
-| `OPENAI_API_KEY` | For Azure, supply the Azure resource key through a secret. |
-| `ALERT2ATTACK_DAILY_LIVE_RUNS` | Daily live request cap. In-memory counters reset on restart. |
-| `ALERT2ATTACK_JOBS_DB` | SQLite path for persistent jobs and reviews. |
-| `CONSOLE_USER`, `CONSOLE_PASSWORD_HASH` | Optional single-operator sign-in. |
+| [docs/evidence.md](docs/evidence.md) | What was measured, and the comparison with other tools |
+| [docs/RUN.md](docs/RUN.md) | Every way to run it: models, settings, API, Docker, tests, release |
+| [docs/experiments/EXP-020](docs/experiments/EXP-020-windows-evidence.md) | The current rules, their results and the blind tests |
+| [docs/experiments/TRACKER.md](docs/experiments/TRACKER.md) | The early experiments, including the ones that failed |
+| [datasets/AUTHORING.md](datasets/AUTHORING.md) | How a recording becomes a test case |
+| [docs/RETRIEVAL_EVAL.md](docs/RETRIEVAL_EVAL.md) | How well the search for attack methods works |
+| [web/README.md](web/README.md) | The web page and sign-in |
 
-## Deployment
+## Architecture
 
-[CI](.github/workflows/ci.yml) runs browser tests against the Docker image before publishing
-to GitHub Container Registry from `main`. The Azure deployment job requires OIDC configuration.
-For a manual release, set `RELEASE_SHA` to a tested commit with a published image:
+FastAPI, LangGraph, SQLite, a React web app, Azure OpenAI or Ollama, and Azure Container Apps. Two rules explain
+most of the design:
 
-```bash
-az containerapp update -n alert2attack-demo -g rg-copilot \
-  --image "ghcr.io/deimos2002/alert2attack-agent:${RELEASE_SHA}" --output none
+1. **No record, no claim.** The agent can cite only what it fetched during this run, and code checks each citation.
+2. **The model reads, code decides.** The model says what was done and which events show it. Code works out the
+   verdict, the times, the attack methods and the next steps.
+
+```mermaid
+flowchart LR
+    P["Browser<br/>React web app"] --> A["API<br/>FastAPI"]
+    C["Command line"] --> G
+    A --> G["Investigation<br/>LangGraph"]
+    G --> T["Tools"]
+    T --> E[("Recorded events<br/>34 cases")]
+    T --> K[("Knowledge<br/>18 Sigma rules,<br/>33 ATT&CK techniques")]
+    G -->|"one alert and its events"| M["Model<br/>gpt-5-mini or local"]
+    G --> V["Checks<br/>citations and verdict"]
+    V --> S[("Case files<br/>and reviews")]
+    A --> S
 ```
 
-## Evaluation
+[Sigma](https://github.com/SigmaHQ/sigma) is a public format for detection rules. The events come from
+[Sysmon](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon), Microsoft's free activity recorder for
+Windows.
 
-Use the sources in [build_holdout4.py](scripts/build_holdout4.py) and the two
-[Nextron v0.8.5](https://github.com/NextronSystems/evtx-baseline/releases/tag/v0.8.5) archives
-`win10-client.tgz` and `win2022-ad.tgz`. The fifth set takes the first match per host, rule
-and program in each log. Labels come from recording provenance. The raw recordings stay local.
+### Where the code lives
 
-<details>
-<summary>Build both sets and score them on Azure (billable)</summary>
-
-The fourth builder replaces its output directory and uses a `tar` build with ZIP encryption support.
-Configure Azure as above, leave `EXPLABS_API_KEY` unset and run in Bash:
-
-```bash
-uv run --with evtx python scripts/build_holdout4.py "$UNPACKED_SOURCES"
-uv run --with evtx python scripts/build_holdout5.py "$ARCHIVES" datasets/raw/holdout5
-export ALERT2ATTACK_READ_WINDOW=1 ALERT2ATTACK_GROUND_TECHNIQUES=1
-for n in 4 5; do
-  uv run python scripts/bench_agent.py --model teacher --split test \
-    --root "datasets/raw/holdout$n" --out "reports/bench/azure$n.json"
-done
-uv run python scripts/check_triage_run.py reports/bench/azure4.json reports/bench/azure5.json
+```
+src/alert2attack/
+  api/          HTTP routes, background jobs, reviews, sign-in
+  agent/        the investigation: prompts, model clients, verdict rules, next steps
+  tools/        what the agent can look up: alert, events, processes, rules, techniques
+  verify/       the citation check
+  domain/       the shapes: event, alert, case file, scenario
+  knowledge/    Sigma rules, ATT&CK techniques, PowerShell decoder
+  retrieval/    search over ATT&CK techniques
+  store/        recorded events in SQLite
+  dataset/      turns public recordings into cases
+  eval/         scoring against the answer key
+  train/        an earlier fine-tuning experiment, not used by the app
+web/src/        React 19 + TypeScript: features/, components/, lib/
+datasets/       the 34 cases, two held-out sets and the four saved answers
+scripts/        dataset builders and benchmarks
 ```
 
-</details>
+### The recorded cases
 
-## Security and privacy
+Each folder in [`datasets/scenarios/`](datasets/scenarios) is one alert on one computer, with at most 48 events
+around it. The recordings come from [OTRF Security Datasets](https://github.com/OTRF/Security-Datasets), where
+people ran known attack tools in a lab and published the logs.
 
-Keep unauthenticated development servers on loopback. Hosted investigations send event data
-to the configured provider. Use only the bundled examples on the public demo and keep sensitive
-details out of feedback. Treat recorded commands as untrusted data and never execute them.
+- **The answer stays hidden.** The right verdict is removed before the agent or the browser receives a case. A
+  [test](tests/api/test_gold_boundary.py) searches the API's responses for it.
+- **Every alert is real for its rule.** A [test](tests/knowledge/test_sigma_match.py) checks that each alert's own
+  rule matches the event that raised it.
 
-## Testing
+### The evidence ledger
 
-```bash
-uv sync --frozen --group retrieval
-uv run ruff check .
-uv run mypy
-uv run pytest
-npm --prefix web run typecheck
-npm --prefix web run build
-```
+Each time a tool returns something, its id goes on a list for that run, the ledger
+([`tools/context.py`](src/alert2attack/tools/context.py)). The case file may cite only ids on that list:
 
-## Project structure
-
-| Path | Contents |
+| Id | What it points to |
 |---|---|
-| [src/alert2attack](src/alert2attack) | Agent, evidence tools, verifier, API and evaluation metrics |
-| [web](web) | Console and Playwright tests |
-| [datasets](datasets) | Scenarios, manifests and recorded demo runs |
-| [scripts](scripts) | Dataset builders and benchmarks |
-| [docs/experiments](docs/experiments) | Experiment reports and scorecards |
+| `ev-0019` | A recorded event |
+| `dec-ev-0006` | The hidden PowerShell script decoded from event `ev-0006` |
+| `rule-win_susp_mshta` | The detection rule that raised the alert |
+| `attack-T1003.001` | An ATT&CK technique |
 
-## Limitations and roadmap
+[`verify/verify.py`](src/alert2attack/verify/verify.py) refuses an id that is not on the list, a technique that
+does not exist, a process number with no recorded start, or a timeline out of order.
 
-Each case covers one host and one alert. The 32 additional benign alerts come from just two recordings,
-and several share surrounding events. The next evaluation needs independently reviewed alerts from new hosts,
-especially for legitimate LSASS access. The current agent also takes about three times as long per case.
+### The investigation
 
-## Contributing
+```mermaid
+sequenceDiagram
+    participant App
+    participant Code as Code (rules)
+    participant Model as Model (gpt-5-mini or local)
+    App->>Code: Investigate this alert
+    Code->>Code: fetch the alert, its rule, the techniques and the events
+    Note over Code: if the program had no right to read the password<br/>memory, the alert is closed here with no model call
+    Code->>Model: the alert, its rule and one line per event
+    Model-->>Code: 1 to 4 event ids, what was done, confidence, 1 or 2 sentences
+    Code->>Code: compare with the recorded processes, set the verdict
+    Code->>Code: check every citation
+    opt a check fails
+        Code->>Model: up to two repairs, with the errors
+        Model-->>Code: corrected case file
+        Note over Code: a claim that still fails is removed
+    end
+    Code->>Code: apply the last verdict rules, write the next steps
+    Code-->>App: the case file
+```
 
-Run the [checks](#testing) before opening a pull request. For verdict changes, include regression
-tests and report false alarms and missed attacks separately. Keep the scoring metrics frozen.
+- **Fetching** ([`agent/graph.py`](src/alert2attack/agent/graph.py)). Code opens the alert and its events, so the
+  model cannot forget to look.
+- **Reading** ([`agent/window_read.py`](src/alert2attack/agent/window_read.py)). The model picks what was done from
+  ten options, such as "copied passwords", "ran outside code" or "normal work". Each option leads to one verdict.
+- **Deciding** ([`agent/windows_activity.py`](src/alert2attack/agent/windows_activity.py)). Code can overrule the
+  model. "Normal work" is refused when a shell or a script started the program. A download counts only if the
+  records tie it to that program.
+- **Advising** ([`agent/next_steps.py`](src/alert2attack/agent/next_steps.py)). The steps follow from the verdict
+  and the events, never from text the model wrote.
 
-## License and data
+This is the way of working that was measured, and the one in the live demo. Turn it on with
+`ALERT2ATTACK_READ_WINDOW=1`. Without it you get the older one, where the model chooses its own searches turn by turn
+and writes the whole case file. In [a test on 13 cases](docs/experiments/EXP-008-one-call-read.md), one read was as
+accurate (92%) with about a quarter of the input text.
 
-- Code: [MIT](LICENSE).
-- Rules and techniques: [Sigma and ATT&CK attribution](src/alert2attack/knowledge/data/ATTRIBUTION.md).
-- Recordings: [OTRF Security Datasets](https://github.com/OTRF/Security-Datasets),
-  [EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES),
-  [EVTX-to-MITRE-Attack](https://github.com/mdecrevoisier/EVTX-to-MITRE-Attack)
-  and [Nextron evtx-baseline](https://github.com/NextronSystems/evtx-baseline). Each source retains its own terms.
+### Keeping it safe
+
+- **No hands.** There is no code that isolates a computer or ends a program.
+- **Logs are not trusted.** A recorded command is never run. Line breaks in it are escaped, so it cannot fake a
+  second event in the model's view.
+- **Sign-in.** Off by default, so keep the app on your own computer. You can switch on a single account, and an
+  admin token closes the review exports and the metrics.
+- **Spending.** The server counts the live runs of the day and switches to the scripted stand-in at the limit.
+- **Real malware text.** Six logs hold a real attack script. They ship in password-protected archives that the app
+  reads in memory. Do not extract them.
+
+### Deployment
+
+- One Docker image holds the API and the web page. The demo runs it on Azure Container Apps.
+- On every pull request, CI runs the Python tests, type checks, linting, an image build and browser tests against
+  that image.
+- Each commit on `main` publishes the image under its commit id, so going back means naming an earlier one. The
+  Azure step runs only when a sign-in without stored secrets is configured.
+
+### Trade-offs
+
+| Choice | What it gives | What it costs |
+|---|---|---|
+| Code sets the verdict | The same facts always give the same verdict, and the rules can be tested | Rules written by hand, tuned on known cases |
+| One read of the whole case | Few model calls, and no event is missed | Works only while a case fits on one page of 50 events |
+| Only fetched records can be cited | Every line can be opened and checked | A real record can still be misread |
+| "Suspicious" and "not enough evidence" are allowed | Doubt reaches a person | 67 of 291 harmless alerts still need one |
+| Public lab recordings | Anyone can check, and no private data | Easier than real work, with far more attacks |
+| Approving runs nothing | A wrong answer cannot break a computer | Someone must act in another tool |
+
+## License
+
+The code is under the [MIT License](LICENSE). The detection rules are adapted from Sigma, under the Detection Rule
+License 1.1, and the technique names come from MITRE ATT&CK: see
+[ATTRIBUTION.md](src/alert2attack/knowledge/data/ATTRIBUTION.md). The recordings keep their own terms.

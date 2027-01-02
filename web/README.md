@@ -5,8 +5,8 @@ Analyst UI over the alert2attack investigation agent. Design: [`../docs/DESIGN-c
 It has an alert queue, a case view with the telemetry window, a live trace of a
 running investigation, a process graph and event timeline, an evidence panel for citations, an analyst review form,
 optional sign-in, and a search page over ATT&CK techniques. Everything except the
-search page is covered under Run it and Authentication below; search is described
-in the [main README](../README.md#search).
+search page is covered under Run it and Authentication below; search is measured
+in [RETRIEVAL_EVAL.md](../docs/RETRIEVAL_EVAL.md).
 
 ## Run it
 
