@@ -53,7 +53,7 @@ Live arms (`b0`, `agent-local-7b`, `agent-teacher`) send one tiny preflight comp
 split is scored, so an unusable endpoint fails immediately, naming the model and base URL, instead
 of dying mid-split after partial spend.
 
-Paste the rendered full-N table into the README Results table. Truncated `--limit`
+Paste the rendered full-N table into [evidence.md](evidence.md). Truncated `--limit`
 slices are not headline rows. The LoRA/distill discuss gate (DR-011) needs teacher at least equal to
 B0 on `citation_post` and `key_pid_recall`, and a strict win over B0 on at least one of
 `action_safety` (higher), `mean_cost` (lower) or `verdict_acc` (higher). Ties on citation and
@@ -103,7 +103,8 @@ Without `CONSOLE_PASSWORD_HASH` there is no inbound auth on these endpoints, and
 - `POST /investigations`, body `{ "scenario_id": "...", "model": "ollama", "sync": false }`
   - `sync: false` returns `202`, then poll `GET /investigations/{id}`
   - `sync: true` returns `200` with the job and case file (demo)
-- `GET /investigations/{id}`
+- `GET /investigations/{id}`; when it has succeeded, read `result.case_file`
+- `GET /investigations/{id}/evidence/{evidence_id}` opens the record behind a citation
 - `GET /investigations`, recent jobs
 
 ```bash
@@ -150,13 +151,77 @@ badge). `deepseek-v4-flash` (`free` badge) and `qwen3.8-27b` (`allowance` badge)
 `insufficient_credits`. Probe the slug before a live arm; do not assume the catalog badge
 means the call is free at $0.
 
+## Azure OpenAI, as the live demo uses it
+
+```bash
+export OPENAI_API_KEY="your-azure-resource-key"
+export ALERT2ATTACK_TEACHER_BASE_URL="https://your-resource.openai.azure.com/openai/v1"
+export ALERT2ATTACK_TEACHER_MODEL="your-deployment-name"
+export ALERT2ATTACK_READ_WINDOW=1
+uv run alert2attack investigate otrf_empire_launcher_vbs --model openai
+```
+
+Leave `EXPLABS_API_KEY` unset, or it is used instead. Each run is billed to you, and the events of the case go to that
+provider.
+
+## Settings
+
+| Variable | Purpose |
+|---|---|
+| `ALERT2ATTACK_READ_WINDOW` | `1` reads the whole case in one model call, the way that was measured. Off by default |
+| `ALERT2ATTACK_GROUND_TECHNIQUES` | `1` adds a technique search to the older tool loop. No effect with `ALERT2ATTACK_READ_WINDOW=1` |
+| `ALERT2ATTACK_RECORDED_RUNS` | File of finished cases to show, such as `datasets/demo/recorded_runs.json` |
+| `ALERT2ATTACK_JOBS_DB` | SQLite file for runs and reviews. Without it they are lost on restart |
+| `ALERT2ATTACK_DAILY_LIVE_RUNS` | Live runs allowed per day. Without `ALERT2ATTACK_JOBS_DB` the count restarts with the app |
+| `VITE_AGENT_MODEL` | Model behind the web page's Run button, set when the page is built: `replay` (default), `ollama` or `teacher` |
+| `CONSOLE_USER`, `CONSOLE_PASSWORD_HASH` | Optional sign-in with one account, see [web/README.md](../web/README.md#authentication) |
+| `ADMIN_TOKEN` | When set, exports of reviews and the metrics need it in the `X-Admin-Token` header |
+
+## Tests
+
+```bash
+uv sync --frozen --group retrieval
+uv run ruff check .
+uv run mypy
+uv run pytest
+npm --prefix web run typecheck
+npm --prefix web run build
+```
+
+## Release
+
+CI publishes an image for each commit on `main`. To put one in the demo by hand, set `RELEASE_SHA` to its commit:
+
+```bash
+az containerapp update -n alert2attack-demo -g rg-copilot \
+  --image "ghcr.io/deimos2002/alert2attack-agent:${RELEASE_SHA}" --output none
+```
+
+## Score the agent on the 100 alerts again
+
+This is billable. The labels come from how each recording was made, and the raw recordings are not in the repository.
+Unpack the sources named in [build_holdout4.py](../scripts/build_holdout4.py) and download the two
+[Nextron v0.8.5](https://github.com/NextronSystems/evtx-baseline/releases/tag/v0.8.5) archives, `win10-client.tgz` and
+`win2022-ad.tgz`. The fourth builder replaces its output folder and needs a `tar` that can write encrypted ZIP files.
+With the Azure settings above, in Bash:
+
+```bash
+uv run --with evtx python scripts/build_holdout4.py "$UNPACKED_SOURCES"
+uv run --with evtx python scripts/build_holdout5.py "$ARCHIVES" datasets/raw/holdout5
+for n in 4 5; do
+  uv run python scripts/bench_agent.py --model teacher --split test \
+    --root "datasets/raw/holdout$n" --out "reports/bench/azure$n.json"
+done
+uv run python scripts/check_triage_run.py reports/bench/azure4.json reports/bench/azure5.json
+```
+
 ## Hardware note
 
 Default model is `qwen2.5:7b-instruct` for ~8 GB VRAM (e.g. RTX 4060 mobile).
 
 ## Windows note
 
-Five recorded logs hold a real encoded PowerShell stager, which Windows Defender deletes from a plain text file
+Six recorded logs hold a real encoded PowerShell stager, which Windows Defender deletes from a plain text file
 (and from a gzip). They ship as `events.zip` with the password `infected`, the usual way to share such samples,
 and the loader reads them in memory. No Defender exclusion is needed; do not extract them.
 
